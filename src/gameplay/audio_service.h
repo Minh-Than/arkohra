@@ -14,6 +14,7 @@ typedef struct
 void audio_clock_start(AudioClock *clock);
 void audio_clock_pause(AudioClock *clock);
 void audio_clock_resume(AudioClock *clock);
+void audio_clock_seek(AudioClock *clock, float ratio);
 float audio_clock_get_time_ms(AudioClock *clock);
 
 #endif // AUDIO_SERVICE_H

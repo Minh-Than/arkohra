@@ -19,7 +19,7 @@ typedef struct {
 } HudService;
 
 HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes *font_probes);
-void hud_services_render(HudService *hud_service, RenderContext *render_ctx);
+void hud_services_render(HudService *hud_service, RenderContext *render_ctx, Music *music);
 void hud_service_apply_chart(HudService *hud_service, ChartSettings *chart_settings, CachedFontProbes *font_probes);
 void hud_service_unload(HudService *hud_service);
 

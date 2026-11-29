@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <math.h>
 #include "data/app_configs/app_config.h"
 #include "raylib.h"
@@ -41,10 +42,10 @@ HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes 
   return service;
 }
 
-void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
+void hud_services_render(HudService *hud_service, RenderContext *render_ctx, Music *music)
 {
   ChartSettings *chart_settings = &render_ctx->chart_settings;
-  AudioClock audio_clock = render_ctx->audio_clock;
+  AudioClock *audio_clock = &render_ctx->audio_clock;
 
   float width_ratio         = (float)GetScreenWidth()  / BASE_APP_WINDOW_WIDTH;
   float height_ratio        = (float)GetScreenHeight() / aspect_ratio_get_height(BASE_APP_WINDOW_WIDTH, hud_service->playfield_ratio);
@@ -53,12 +54,11 @@ void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
   float info_panel_height   = hud_service->info_panel.height * hud_dynamic_scaling;
   float jacket_bg_width     = hud_service->jacket_bg.width   * hud_dynamic_scaling;
   float info_panel_posX     = (GetScreenWidth() - info_panel_width) / hud_dynamic_scaling;
-  float denominator = (float)(audio_clock.total_audio_length) + (chart_settings->audio_offset < 0.0f
-                                                                 ? chart_settings->audio_offset : 0.0f);
+  float denominator = (float)(audio_clock->total_audio_length) + fminf((float)chart_settings->audio_offset, 0.0f);
   float audio_ratio = 0.0f;
   if (fabsf(denominator) > 1e-6)
   {
-    audio_ratio = (float)(audio_clock_get_time_ms(&render_ctx->audio_clock) - chart_settings->audio_offset) / denominator;
+    audio_ratio = (audio_clock_get_time_ms(&render_ctx->audio_clock) - (float)chart_settings->audio_offset) / denominator;
     audio_ratio = Clamp(audio_ratio, 0.0f, 1.0f);
   }
 
@@ -78,12 +78,49 @@ void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
         rlTranslatef(JACKET_HUD_SIZE + 18.0f, hud_service->info_panel.height * 0.49f, 0.0f);
         float bar_start_x = JACKET_HUD_SIZE + 18.0f;
         float bar_end_x   = 70.0f + hud_service->info_panel.width;
-        float progress_glow_x = Lerp(0.0f, bar_end_x - bar_start_x, audio_ratio);
+        float bar_len = bar_end_x - bar_start_x;
+        float progress_glow_x = Lerp(0.0f, bar_len, audio_ratio);
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wc++11-narrowing"
+        static bool progress_glow_clicked = false;
+        static float progress_glow_click_offset = 0.0f;
+        float glow_enlarge = 0.0f;
+        Matrix applied_tr_inv = MatrixInvert(rlGetMatrixTransform());
+        Vector2 mouse = Vector2Transform(GetMousePosition(), applied_tr_inv);
+        bool is_glow_in_contact = CheckCollisionPointRec(mouse,(Rectangle){ progress_glow_x - hud_service->progress_glow.width * 0.5f,
+                                                                           -hud_service->progress_glow.height * 0.5f,
+                                                                            hud_service->progress_glow.width,
+                                                                            hud_service->progress_glow.height});
+        if (IsMusicValid(*music))
+        {
+          if (is_glow_in_contact) glow_enlarge = 0.5f;
+          if(!progress_glow_clicked && is_glow_in_contact && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+          {
+            progress_glow_clicked = true;
+            progress_glow_click_offset = mouse.x - progress_glow_x;
+          }
+          if(progress_glow_clicked && IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+          {
+            progress_glow_x = Clamp(mouse.x - progress_glow_click_offset, 0.0f, bar_len);
+            audio_ratio = Clamp(progress_glow_x / bar_len, 0.0f, 1.0f);
+            float seeking_second = ((float)render_ctx->audio_clock.total_audio_length * audio_ratio) / 1000.0f;
+            SeekMusicStream(*music, seeking_second);
+            audio_clock_seek(audio_clock, audio_ratio);
+          }
+          if(IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && progress_glow_clicked)
+          {
+            progress_glow_clicked = false;
+          }
+        }
+
+#pragma GCC diagnostic pop
+
         DrawLineEx(Vector2Zero(), (Vector2){ progress_glow_x, 0.0f }, 5.0f, WHITE);
         DrawTextureEx(hud_service->progress_glow,
-                      (Vector2){ progress_glow_x - hud_service->progress_glow.width * 0.5f,
-                                -hud_service->progress_glow.height * 0.5f },
-                      0.0f, 1.0f, WHITE);
+                      (Vector2){ progress_glow_x - hud_service->progress_glow.width * 0.5f * (1.0f + glow_enlarge),
+                                -hud_service->progress_glow.height * 0.5f * (1.0f + glow_enlarge) },
+                      0.0f, 1.0f + glow_enlarge, WHITE);
       rlPopMatrix();
     rlPopMatrix();
 

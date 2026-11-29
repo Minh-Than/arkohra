@@ -56,7 +56,7 @@ static void process_imported_project(const char* project_file, Music *music,
       UnloadMusicStream(*music);
       *music = LoadMusicStream(render_ctx->chart_settings.audio_path);
       music->looping = false;
-      render_ctx->audio_clock.total_audio_length = (int)roundf(GetMusicTimeLength(*music) * 1000);
+      render_ctx->audio_clock.total_audio_length = (int)roundf(GetMusicTimeLength(*music) * 1000.0f);
       SetMusicPan(*music, 0.0f);
       SetMusicVolume(*music, app_configs->music_volume);
 
@@ -208,8 +208,23 @@ int main()
       }
       else if (IsKeyPressed(KEY_Q))
       {
-        if (render_ctx.audio_clock.is_playing) { PauseMusicStream(music) ; audio_clock_pause(&render_ctx.audio_clock) ; }
-        else                                   { ResumeMusicStream(music); audio_clock_resume(&render_ctx.audio_clock); }
+        if (render_ctx.audio_clock.is_playing)
+        {
+          if(IsMusicStreamPlaying(music)) PauseMusicStream(music);
+          audio_clock_pause(&render_ctx.audio_clock);
+        }
+        else
+        {
+          if (render_ctx.audio_clock.accumulated_ms <= render_ctx.audio_clock.total_audio_length)
+          {
+            if (!IsMusicStreamPlaying(music))
+            {
+              PlayMusicStream(music);
+              SeekMusicStream(music, render_ctx.audio_clock.accumulated_ms / 1000.0f);
+            }
+            audio_clock_resume(&render_ctx.audio_clock);
+          }
+        }
       }
     }
 
@@ -248,7 +263,7 @@ int main()
       track_service_render_base_track(&track_service, &render_ctx, &chart_reader.render_lists);
       notes_service_render(&notes_service, &render_ctx, &chart_reader, &selection_service.raycast_results);
       track_service_render_sky_input(&track_service, &render_ctx, &chart_reader.render_lists);
-      hud_services_render(&hud_service, &render_ctx);
+      hud_services_render(&hud_service, &render_ctx, &music);
 
     EndTextureMode();
 
