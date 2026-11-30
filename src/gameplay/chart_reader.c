@@ -74,18 +74,18 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
 
   float segment_timing = arc->start_timing;
   float curr_timing    = 0.0f;
+  struct Arc temp_arc = {
+    .x1 = arc->x1, .y1 = arc->y1,
+    .x2 = arc->x2, .y2 = arc->y2,
+    .start_timing  = 0,
+    .end_timing    = arc->end_timing - arc->start_timing,
+    .type          = arc->type
+  };
+
   for (int i = 0; i < segment_count; i++)
   {
-    float increment     = fminf(arc->end_timing - arc->start_timing - curr_timing, segment_length);
-    bool zero_duration  = (arc->end_timing == arc->start_timing);
-    struct Arc temp_arc = {
-      .x1 = arc->x1, .y1 = arc->y1,
-      .x2 = arc->x2, .y2 = arc->y2,
-      .start_timing  = 0,
-      .end_timing    = arc->end_timing - arc->start_timing,
-      .type          = arc->type
-    };
-
+    bool is_0_ms    = arc->end_timing == arc->start_timing;
+    float increment = fminf(arc->end_timing - arc->start_timing - curr_timing, segment_length);
     double start_fp = get_floor_position(timing_events, curr_timing + arc->start_timing);
     double end_fp   = get_floor_position(timing_events, curr_timing + arc->start_timing + increment);
 
@@ -98,10 +98,10 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
       .end_timing       = segment_timing + increment,
       .arc_start_timing = arc->start_timing,
       .arc_end_timing   = arc->end_timing,
-      .world_x1         = zero_duration ? arc_x_to_world(arc->x1) : arc_world_x_at(curr_timing            , &temp_arc),
-      .world_y1         = zero_duration ? arc_y_to_world(arc->y1) : arc_world_y_at(curr_timing            , &temp_arc),
-      .world_x2         = zero_duration ? arc_x_to_world(arc->x2) : arc_world_x_at(curr_timing + increment, &temp_arc),
-      .world_y2         = zero_duration ? arc_y_to_world(arc->y2) : arc_world_y_at(curr_timing + increment, &temp_arc),
+      .world_x1         = is_0_ms ? arc_x_to_world(arc->x1) : arc_world_x_at(curr_timing            , &temp_arc),
+      .world_y1         = is_0_ms ? arc_y_to_world(arc->y1) : arc_world_y_at(curr_timing            , &temp_arc),
+      .world_x2         = is_0_ms ? arc_x_to_world(arc->x2) : arc_world_x_at(curr_timing + increment, &temp_arc),
+      .world_y2         = is_0_ms ? arc_y_to_world(arc->y2) : arc_world_y_at(curr_timing + increment, &temp_arc),
     };
     list_push(&tg->arc_segments, &segment_render);
 
