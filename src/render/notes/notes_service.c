@@ -85,6 +85,9 @@ static Matrix get_segment_shadow_local_transform(ArcSegmentRender *segment_rende
   return tr;
 }
 
+/**
+ * WARN: Currently this works with `GetRayCollisionMesh()` BEFORE change in commit `83f32af` from raylib's source.
+ */
 static void process_collision(Ray ray, List *raycast_results, void *note, RawEventType type, Mesh *mesh, Matrix note_tr)
 {
   RayCollision collision = GetRayCollisionMesh(ray, *mesh, MatrixMultiply(note_tr, rlGetMatrixTransform()));
