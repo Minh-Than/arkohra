@@ -1,3 +1,11 @@
+# IMPORTANT:
+> **Warning**
+> This [commit](https://github.com/raysan5/raylib/commit/83f32af26cf5b8c2d4c7c5a1d233ac89db6ab373) changed the behavior of mesh to ray collision checking which leaves out some trasnformations that's currently necessary for note selection to work properly. If you plan to contribute, make sure to:
+> - Clone raylib source code somewhere
+> - In premake.lua, set `downloadRaylib = false` and `raylib_dir = path/to/raylib`
+> - In the cloned raylib, open file `rmodels.c` and revert the changes for `GetRayCollisionMesh()` according to the commit above.
+> - Rebuild the project
+
 # Raylib-Quickstart
 A simple cross platform template for setting up a project with the bleeding edge raylib code.
 Works with C or C++.

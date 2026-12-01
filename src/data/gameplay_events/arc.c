@@ -129,6 +129,7 @@ void arc_parse_aff(List *arcs, List *arctaps, const char* line, int *current_tg,
   if (n == 10)
   {
     struct Arc arc = {
+      .id = (*arc_counter)++,
       .x1 = (float)atof(fields[2]), .y1 = (float)atof(fields[5]),
       .x2 = (float)atof(fields[3]), .y2 = (float)atof(fields[6]),
       .arc_res      = 1.0f,
@@ -141,7 +142,6 @@ void arc_parse_aff(List *arcs, List *arctaps, const char* line, int *current_tg,
       .is_head      = true,
       .prev_arc     = NULL,
       .next_arc     = NULL,
-      .id = (*arc_counter)++
     };
     text_copy_bounded(arc.sfx, sizeof(arc.sfx), fields[8]);
 
