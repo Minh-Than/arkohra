@@ -72,8 +72,8 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
   int segment_count    = (int)ceilf(arc_duration / segment_length);
   segment_count        = (int)fmax(segment_count, 1);
 
-  float segment_timing = arc->start_timing;
-  float curr_timing    = 0.0f;
+  int segment_timing = arc->start_timing;
+  int curr_timing    = 0;
   struct Arc temp_arc = {
     .x1 = arc->x1, .y1 = arc->y1,
     .x2 = arc->x2, .y2 = arc->y2,
@@ -85,7 +85,7 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
   for (int i = 0; i < segment_count; i++)
   {
     bool is_0_ms    = arc->end_timing == arc->start_timing;
-    float increment = fminf(arc->end_timing - arc->start_timing - curr_timing, segment_length);
+    int increment   = roundf(fminf(arc->end_timing - arc->start_timing - curr_timing, segment_length));
     double start_fp = get_floor_position(timing_events, curr_timing + arc->start_timing);
     double end_fp   = get_floor_position(timing_events, curr_timing + arc->start_timing + increment);
 

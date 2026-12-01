@@ -63,7 +63,7 @@ void list_remove_dups(List *list, int (*compare)(const void *a, const void *b), 
   if (!list || list->size < 2) return;
   list_sort_by(list, compare);
 
-  unsigned char *base = list->data;
+  unsigned char *base = (unsigned char *)list->data;
   size_t elem_size = list->elem_size;
   size_t write_idx = 1;
 

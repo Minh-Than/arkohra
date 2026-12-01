@@ -395,7 +395,7 @@ static void segment_set_shader_values(ChartTimingGroup *tg, ArcSegmentRender *se
 {
   bool arc_prop_validate = !tg->props.no_clip;
   if (!arc->is_void) arc_prop_validate = arc_prop_validate && tg->props.no_input;
-  int should_clip_shader = (arc_prop_validate && segment_render->start_timing - current_ms <= 0) ? 1 : 0;
+  int should_clip_shader = (arc_prop_validate && segment_render->start_timing <= current_ms) ? 1 : 0;
   int negative_bpm_shader = curr_bpm < 0.0f;
   SetShaderValue(arc_shader->shader, arc_shader->shouldClip_loc , &should_clip_shader , SHADER_UNIFORM_INT);
   SetShaderValue(arc_shader->shader, arc_shader->negativeBPM_loc, &negative_bpm_shader, SHADER_UNIFORM_INT);
@@ -429,7 +429,7 @@ void draw_arc_head(ChartTimingGroup *tg, ArcSegmentRender *segment_render, struc
   {
     float final_alpha = ARC_ALPHA;
     struct Arc* arc_frfr = arc_get_firstmost_arc(arc);
-    if (arc_frfr->start_timing - current_ms <= 0) final_alpha *= 0.72f;
+    if (arc_frfr->start_timing <= current_ms) final_alpha *= 0.72f;
     final_alpha *= add_fade;
     tint_low  = ColorNormalize(Fade(arc_get_color_low(arc->color, colorblind) , Clamp(fade_ratio, 0.0f, final_alpha)));
     tint_high = ColorNormalize(Fade(arc_get_color_high(arc->color, colorblind), Clamp(fade_ratio, 0.0f, final_alpha)));
@@ -452,7 +452,7 @@ void draw_arc_segment(ChartTimingGroup *tg, ArcSegmentRender *segment_render, st
   {
     float final_alpha = ARC_ALPHA;
     struct Arc* arc_frfr = arc_get_firstmost_arc(arc);
-    if (arc_frfr->start_timing - current_ms <= 0) final_alpha *= 0.72f;
+    if (arc_frfr->start_timing <= current_ms) final_alpha *= 0.72f;
     final_alpha *= add_fade;
     tint_low  = ColorNormalize(Fade(arc_get_color_low(arc->color, colorblind) , Clamp(fade_ratio, 0.0f, final_alpha)));
     tint_high = ColorNormalize(Fade(arc_get_color_high(arc->color, colorblind), Clamp(fade_ratio, 0.0f, final_alpha)));
@@ -486,7 +486,7 @@ void draw_arccap(ArcSegmentRender *segment_render, struct Arc *arc, Mesh *mesh, 
   float arccap_end_y   = arc_world_y_at(segment_render->end_timing  , arc);
   float lerp = 0.0;
   if (segment_render->start_timing != segment_render->end_timing)
-    lerp = (current_ms - segment_render->start_timing) / (segment_render->end_timing - segment_render->start_timing);
+    lerp = (float)(current_ms - segment_render->start_timing) / (float)(segment_render->end_timing - segment_render->start_timing);
   float lerp_x = Clamp(Lerp(arccap_start_x, arccap_end_x, lerp),
                        fminf(arccap_start_x, arccap_end_x),
                        fmaxf(arccap_start_x, arccap_end_x));
