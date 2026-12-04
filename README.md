@@ -1,10 +1,25 @@
 # IMPORTANT:
 > [!WARNING]
-> This [commit](https://github.com/raysan5/raylib/commit/83f32af26cf5b8c2d4c7c5a1d233ac89db6ab373) changed the behavior of mesh to ray collision checking which leaves out some trasnformations that's currently necessary for note selection to work properly. If you plan to contribute, make sure to:
-> - Clone raylib source code somewhere
-> - In premake.lua, set `downloadRaylib = false` and `raylib_dir = path/to/raylib`
-> - In the cloned raylib, open file `rmodels.c` and revert the changes for `GetRayCollisionMesh()` according to the commit above.
-> - Rebuild the project
+> This [commit](https://github.com/raysan5/raylib/commit/83f32af26cf5b8c2d4c7c5a1d233ac89db6ab373) in raylib (specifically `rmodels.c`) changed the `GetRayCollisionMesh()` logic which left out some transformations necessary for note selection to work properly, namely the below snippet:
+>   ```c
+>   // Only rotation is applied, omitting scale + skew
+>   Quaternion invRot = QuaternionFromMatrix(inverseMatrix);
+>   ray.direction = Vector3RotateByQuaternion(ray.direction, invRot);
+>   ```
+> Patch this by either:
+> - reverting the changes made to `GetRayCollisionMesh()` from the above commit
+> - replacing the snippet with this (shouldn't negatively affect performance):
+>   ```c
+>   // Make a copy of `inverseMatrix`, set its translation bits to 0.0
+>   // => keeping the rest intact
+>   Matrix inverseLinear = inverseMatrix;
+>   inverseLinear.m12 = 0.0f;
+>   inverseLinear.m13 = 0.0f;
+>   inverseLinear.m14 = 0.0f;
+>   ray.direction = Vector3Normalize(Vector3Transform(ray.direction, inverseLinear));
+>   ```
+> You can apply the fix directly to raylib source code (if you have it cloned) or as a separate collision checking method somewhere in project
+> Rerun the build task and it should work again
 
 # Raylib-Quickstart
 A simple cross platform template for setting up a project with the bleeding edge raylib code.
