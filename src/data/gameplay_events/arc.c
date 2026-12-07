@@ -379,6 +379,26 @@ int arc_segment_render_compare_start_fp_asc(const void *a, const void *b)
   return 0;
 }
 
+int arc_segment_render_compare_full_asc(const void *a, const void *b)
+{
+  const ArcSegmentRender *segment_a = (const ArcSegmentRender *) a;
+  const ArcSegmentRender *segment_b = (const ArcSegmentRender *) b;
+  double sfp_a = segment_a->start_fp;
+  double sfp_b = segment_b->start_fp;
+  if (fabs(sfp_a - sfp_b) > 1e-6)
+    return sfp_a < sfp_b ? -1 : 1;
+  double avg_h_a = (double)(segment_a->world_y1 + segment_a->world_y2) / 2.0;
+  double avg_h_b = (double)(segment_b->world_y1 + segment_b->world_y2) / 2.0;
+  if (fabs(avg_h_a - avg_h_b) > 1e-6)
+  {
+    return avg_h_a < avg_h_b ? 1 : -1;
+  }
+  int col_a = segment_a->arc_color;
+  int col_b = segment_b->arc_color;
+  if (col_a == 0 && col_b == 1) return 1;
+  else                          return -1;
+}
+
 void arc_segment_render_build_tree(ItvTree *tree, List *list, int low, int high)
 {
   if (low > high) return;

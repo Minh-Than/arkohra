@@ -98,6 +98,7 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
       .end_timing       = segment_timing + increment,
       .arc_start_timing = arc->start_timing,
       .arc_end_timing   = arc->end_timing,
+      .arc_color        = arc->color,
       .world_x1         = is_0_ms ? arc_x_to_world(arc->x1) : arc_world_x_at(curr_timing            , &temp_arc),
       .world_y1         = is_0_ms ? arc_y_to_world(arc->y1) : arc_world_y_at(curr_timing            , &temp_arc),
       .world_x2         = is_0_ms ? arc_x_to_world(arc->x2) : arc_world_x_at(curr_timing + increment, &temp_arc),

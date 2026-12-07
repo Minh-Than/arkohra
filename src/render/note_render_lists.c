@@ -129,7 +129,7 @@ void render_lists_process(NoteRenderLists *render_lists, List *timing_groups, Ch
   list_sort_by(&render_lists->beatline_render_list, beatline_compare_fp_asc);
   list_sort_by(&render_lists->hold_render_list, hold_render_compare_start_fp_asc);
   list_sort_by(&render_lists->tap_render_list, tap_render_compare_fp_asc);
-  list_sort_by(&render_lists->arc_segment_render_list, arc_segment_render_compare_start_fp_asc);
+  list_sort_by(&render_lists->arc_segment_render_list, arc_segment_render_compare_full_asc);
   list_sort_by(&render_lists->arctap_render_list, arctap_render_compare_fp_asc);
 
   list_sort_by(&render_lists->enwidencamera_channel.keyframes, value_kf_compare_start_timing_asc);

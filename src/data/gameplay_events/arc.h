@@ -54,7 +54,7 @@ typedef struct {
   int timing_group;
   double start_fp, end_fp;
   int start_timing, end_timing;
-  int arc_start_timing, arc_end_timing;
+  int arc_start_timing, arc_end_timing, arc_color;
 
   float world_x1, world_y1, world_x2, world_y2;
 } ArcSegmentRender;
@@ -70,6 +70,7 @@ void draw_height_indicator(ArcSegmentRender *segment_render, struct Arc *arc, Me
 void draw_arccap(ArcSegmentRender *segment_render, struct Arc *arc, Mesh *mesh, Material mat, float scale, float alpha, float current_ms);
 bool should_draw_height_indicator(ArcSegmentRender *segment_render, struct Arc *arc);
 int arc_segment_render_compare_start_fp_asc(const void *a, const void *b);
+int arc_segment_render_compare_full_asc(const void *a, const void *b);
 void arc_segment_render_build_tree(ItvTree *tree, List *list, int low, int high);
 
 #endif // ARC_H
