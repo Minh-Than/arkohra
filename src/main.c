@@ -89,6 +89,8 @@ static void process_imported_project(const char* project_file, Music *music,
       PauseMusicStream(*music);
       audio_clock_start(&render_ctx->audio_clock);
       audio_clock_pause(&render_ctx->audio_clock);
+
+      release_free_memory();
     }
   }
 }
@@ -134,8 +136,7 @@ int main()
   int screenSize_loc = GetShaderLocation(chart_shader, "screenSize");
 
   RenderTexture2D target = LoadRenderTexture(GetRenderWidth(), GetRenderHeight());
-  GenTextureMipmaps(&target.texture);
-  SetTextureFilter(target.texture, TEXTURE_FILTER_TRILINEAR);
+  SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
 
   RguiFileInput open_proj_input = rgui_fileinput_init("");
   list_push(&open_proj_input.extensions, ".json");
@@ -240,7 +241,10 @@ int main()
       SetMusicVolume(music, app_configs.music_volume);
       selection_service_unload(&selection_service);
 
-      window_service = window_services_init(GLSL_VERSION, &app_configs, &font_probes);
+      ProjSettingData *project_setting = (ProjSettingData *)window_service.project_setting.data;
+      proj_setting_apply_configs(project_setting, &app_configs);
+
+      release_free_memory();
     }
 
     // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA

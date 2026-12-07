@@ -14,7 +14,7 @@ Font font_generate_sdf(const unsigned char *font_file_data, int font_file_size, 
 
   Image atlas = GenImageFontAtlas(font_sdf.glyphs, &font_sdf.recs,
                                   font_sdf.glyphCount,
-                                  font_sdf.baseSize * 4, 1, 1);
+                                  font_sdf.baseSize * 2, 1, 1);
   font_sdf.texture = LoadTextureFromImage(atlas);
   UnloadImage(atlas);
   SetTextureFilter(font_sdf.texture, TEXTURE_FILTER_BILINEAR);
@@ -101,12 +101,29 @@ void font_add_string_to_codepoints(List *codepoints, const char *text)
   }
 }
 
-FontProbe font_probe_load(const char *path)
+FontProbe font_probe_init(const char *path)
 {
   FontProbe p = { 0 };
-  p.data = LoadFileData(path, &p.size);
-  if (p.data)
-    p.valid = stbtt_InitFont(&p.info, p.data, stbtt_GetFontOffsetForIndex(p.data, 0));
+  size_t n = strlen(path);
+  if (n >= sizeof(p.path)) n = sizeof(p.path) - 1;
+  memcpy(p.path, path, n);
+  p.path[n] = '\0';
+  return p;
+}
+
+bool font_probe_ensure_loaded(FontProbe *p)
+{
+  if (p->data != NULL) return p->valid;
+
+  p->data = LoadFileData(p->path, &p->size);
+  p->valid = p->data && stbtt_InitFont(&p->info, p->data, stbtt_GetFontOffsetForIndex(p->data, 0));
+  return p->valid;
+}
+
+FontProbe font_probe_load(const char *path)
+{
+  FontProbe p = font_probe_init(path);
+  font_probe_ensure_loaded(&p);
   return p;
 }
 
@@ -114,6 +131,7 @@ void font_probe_unload(FontProbe *p)
 {
   if (p->data) UnloadFileData(p->data);
   p->data = NULL;
+  p->size = 0;
   p->valid = false;
 }
 
@@ -129,6 +147,14 @@ List fonts_init(List *probes, int base_size, int *codepoints, int glyph_count)
   for (int i = 0; i < probes->size; i++)
   {
     FontProbe *prb = (FontProbe *)list_get(probes, i);
+    bool loaded_here = (prb->data == NULL);
+
+    if (!font_probe_ensure_loaded(prb))
+    {
+      if (loaded_here) font_probe_unload(prb);
+      continue;
+    }
+
     List codepoint_entry; list_init(&codepoint_entry, sizeof(int));
 
     // Populate codepoints
@@ -148,6 +174,7 @@ List fonts_init(List *probes, int base_size, int *codepoints, int glyph_count)
       list_push(&result, &entry_sdf_font);
     }
     list_free(&codepoint_entry);
+    if (loaded_here) font_probe_unload(prb);
   }
 
   return result;
@@ -225,13 +252,13 @@ CachedFontProbes cached_font_probes_init()
 {
   CachedFontProbes probes;
 
-  probes.saira_reg = font_probe_load("resources/fonts/Saira-Regular.ttf");
-  probes.saira_med = font_probe_load("resources/fonts/Saira-Medium.ttf");
-  probes.noto_reg = font_probe_load("resources/fonts/NotoSans-Regular.ttf");
-  probes.noto_sc_reg = font_probe_load("resources/fonts/NotoSansSC-Regular.ttf");
-  probes.noto_jp_reg = font_probe_load("resources/fonts/NotoSansJP-Regular.ttf");
-  probes.noto_kr_reg = font_probe_load("resources/fonts/NotoSansKR-Regular.ttf");
-  probes.noto_math_reg = font_probe_load("resources/fonts/NotoSansMath-Regular.ttf");
+  probes.saira_reg     = font_probe_init("resources/fonts/Saira-Regular.ttf");
+  probes.saira_med     = font_probe_init("resources/fonts/Saira-Medium.ttf");
+  probes.noto_reg      = font_probe_init("resources/fonts/NotoSans-Regular.ttf");
+  probes.noto_sc_reg   = font_probe_init("resources/fonts/NotoSansSC-Regular.ttf");
+  probes.noto_jp_reg   = font_probe_init("resources/fonts/NotoSansJP-Regular.ttf");
+  probes.noto_kr_reg   = font_probe_init("resources/fonts/NotoSansKR-Regular.ttf");
+  probes.noto_math_reg = font_probe_init("resources/fonts/NotoSansMath-Regular.ttf");
 
   return probes;
 }

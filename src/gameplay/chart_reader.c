@@ -118,11 +118,16 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     ChartTimingGroup *tg = (ChartTimingGroup *)list_get(&chart_reader->timing_groups, i);
     list_sort_by(&tg->timing_events, timing_event_compare_timing_asc);
     recalculate_floor_position(tg);
+    list_shrink(&tg->timing_events);
 
     post_process_channel(&tg->hidegroup_channel);
     post_process_channel(&tg->groupalpha_channel);
     post_process_channel(&tg->enwidencamera_channel);
     post_process_channel(&tg->enwidenlanes_channel);
+    list_shrink(&tg->hidegroup_channel.keyframes);
+    list_shrink(&tg->groupalpha_channel.keyframes);
+    list_shrink(&tg->enwidencamera_channel.keyframes);
+    list_shrink(&tg->enwidenlanes_channel.keyframes);
 
     // Beatlines
     if (tg->value == 0)
@@ -130,10 +135,12 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
       tg->beatlines = beatline_generate(tg, audio_clock->total_audio_length, chart_settings->audio_offset,
                                         color_from_rgba(BEATLINE_CL), BEATLINE_THICKNESS);
       list_sort_by(&tg->beatlines, beatline_compare_fp_asc);
+      list_shrink(&tg->beatlines);
     }
 
     // Arcs
     list_sort_by(&tg->arcs, arc_compare_start_timing_asc);
+    list_shrink(&tg->arcs);
     for (int j = 0; j < tg->arcs.size; j++)
     {
       struct Arc *arc = (struct Arc *)list_get(&tg->arcs, j);
@@ -161,6 +168,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
       post_process_arg_segments(chart_settings, tg, arc);
     };
     list_sort_by(&tg->arc_segments, arc_segment_render_compare_start_fp_asc);
+    list_shrink(&tg->arc_segments);
     arc_segment_render_build_tree(&tg->arc_segments_tree, &tg->arc_segments, 0, tg->arc_segments.size - 1);
 
     // Arctaps
@@ -171,6 +179,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
       arctap->fp     = get_floor_position(&tg->timing_events, arctap->timing);
     }
     list_sort_by(&tg->arctaps, arctap_compare_fp_asc);
+    list_shrink(&tg->arctaps);
 
     // Holds
     for (int j = 0; j < tg->holds.size; j++)
@@ -181,6 +190,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
       hold->end_fp   = get_floor_position(&tg->timing_events, hold->end_timing);
     }
     list_sort_by(&tg->holds, hold_compare_start_fp_asc);
+    list_shrink(&tg->holds);
     hold_build_tree(&tg->holds_tree, &tg->holds, 0, tg->holds.size - 1);
 
     // Taps
@@ -208,7 +218,9 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
       }
     }
     list_sort_by(&tg->taps, tap_compare_fp_asc);
+    list_shrink(&tg->taps);
   }
+  list_shrink(&chart_reader->timing_groups);
 }
 
 ChartReader chart_reader_parse(ChartSettings *chart_settings, AudioClock *audio_clock)
@@ -229,15 +241,23 @@ ChartReader chart_reader_parse(ChartSettings *chart_settings, AudioClock *audio_
   chart_reader.low_z_clip  = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
   chart_reader.high_z_clip = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
 
-  int line_count = 0;
-  char **lines = LoadTextLines(aff_data, &line_count);
-
   bool is_header = true;
   int tg_count   = 1;
   int current_tg = 0;
-  for (int i = 0; i < line_count; i++)
+
+  char *cursor = aff_data;
+  while (*cursor != '\0')
   {
-    char *line = lines[i];
+    char *line    = cursor;
+    char *newline = strchr(cursor, '\n');
+
+    if (newline != NULL) { *newline = '\0'; cursor = newline + 1; }
+    else                 { cursor += strlen(cursor); }
+
+    // Handle CRLF
+    size_t len = strlen(line);
+    if (len > 0 && line[len - 1] == '\r') line[len - 1] = '\0';
+
     line = trim_whitespace(line);
 
     if (is_header)
@@ -246,12 +266,12 @@ ChartReader chart_reader_parse(ChartSettings *chart_settings, AudioClock *audio_
       continue;
     }
 
-    if(strcmp(line, "};")  == 0) { current_tg = 0; continue; }
+    if(strcmp(line, "};") == 0) { current_tg = 0; continue; }
 
     parse_aff_lines(line, &chart_reader, &tg_count, &current_tg);
   }
 
-  if (lines != NULL) UnloadFileText(aff_data);
+  UnloadFileText(aff_data);
 
   parse_post_process(chart_settings, audio_clock, &chart_reader);
   chart_reader.initialized = true;

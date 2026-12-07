@@ -43,8 +43,8 @@ bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs 
     {
       fprintf(stderr, "Error before %s\n", error_ptr);
     }
-    cJSON_Delete(json);
-    return false;
+
+    goto jump_false;
   }
 
   last_opened_chart_path = cJSON_GetObjectItemCaseSensitive(json, "lastOpenedChartPath");
@@ -62,7 +62,7 @@ bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs 
 
     // Require audio path to continue parsing
     cJSON *audio_path = cJSON_GetObjectItemCaseSensitive(chart_item, "audioPath");
-    if (!cJSON_IsString(audio_path)) { cJSON_Delete(json); return false; }
+    if (!cJSON_IsString(audio_path)) goto jump_false;
 
     // Reset chart settings
     *chart_settings = chart_settings_init(app_configs);
@@ -153,9 +153,18 @@ bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs 
     if (cJSON_IsString(search_tags) && search_tags->valuestring != NULL)
       text_copy_bounded(chart_settings->search_tags, sizeof(chart_settings->search_tags), search_tags->valuestring);
 
-    cJSON_Delete(json); return true;
+    goto jump_true;
   }
-  cJSON_Delete(json); return false;
+
+jump_true:
+  cJSON_Delete(json);
+  UnloadFileText(project_json_text);
+  return true;
+
+jump_false:
+  cJSON_Delete(json);
+  UnloadFileText(project_json_text);
+  return false;
 }
 
 void chart_settings_print(ChartSettings *chart_settings)

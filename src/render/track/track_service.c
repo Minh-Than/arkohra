@@ -45,8 +45,7 @@ TrackService track_service_init(int glsl)
   service.sky_label_tex      = LoadTexture("resources/gameplay/CriticalLine/SkyInputLabel.png");
   service.single_line_tex    = LoadTexture("resources/gameplay/SingleLine/SingleLineNone.png");
 
-  GenTextureMipmaps(&service.background_tex);
-  SetTextureFilter(service.background_tex, TEXTURE_FILTER_TRILINEAR);
+  SetTextureFilter(service.background_tex, TEXTURE_FILTER_BILINEAR);
   SetTextureFilter(service.lane_div_tex, TEXTURE_FILTER_BILINEAR);
   SetTextureWrap(service.track_tex, TEXTURE_WRAP_REPEAT);
   SetTextureWrap(service.single_line_tex, TEXTURE_WRAP_REPEAT);
@@ -357,8 +356,7 @@ void track_service_apply_chart(TrackService *track_service, ChartSettings *chart
       text_copy_bounded(track_service->background_path, sizeof(track_service->background_path), DEFAULT_BACKGROUND_PATH);
     }
   }
-  GenTextureMipmaps(&track_service->background_tex);
-  SetTextureFilter(track_service->background_tex, TEXTURE_FILTER_TRILINEAR);
+  SetTextureFilter(track_service->background_tex, TEXTURE_FILTER_BILINEAR);
 
   if (track_service->skin_track != chart_settings->skin_track)
   {

@@ -118,3 +118,22 @@ const char* get_readable_mem_size(size_t bytes)
   if (prefix == MEM_B) return TextFormat("%zu B", bytes);
   else                 return TextFormat("%.1f %s", (double)bytes * scale[prefix], names[prefix]);
 }
+
+#if defined(_WIN32)
+  #include <malloc.h>
+#elif defined(__APPLE__)
+  #include <malloc/malloc.h>
+#elif defined(__linux__)
+  #include <malloc.h>
+#endif
+
+void release_free_memory(void)
+{
+#if defined(_WIN32)
+  _heapmin();
+#elif defined(__APPLE__)
+  malloc_zone_pressure_relief(NULL, 0);   // relieve all malloc zones
+#elif defined(__linux__)
+  malloc_trim(0);
+#endif
+}

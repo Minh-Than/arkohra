@@ -16,6 +16,9 @@ HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes 
 {
   HudService service = { 0 };
   service.sdf_shader    = LoadShader(0, TextFormat("resources/shaders/glsl%i/sdf.fs", glsl));
+
+  font_probe_ensure_loaded(&font_probes->saira_reg);
+  font_probe_ensure_loaded(&font_probes->saira_med);
   service.saira_regular = font_generate_sdf(font_probes->saira_reg.data, font_probes->saira_reg.size, 45, NULL, 95);
   service.saira_medium = font_generate_sdf(font_probes->saira_med.data, font_probes->saira_med.size, 45, NULL, 95);
 

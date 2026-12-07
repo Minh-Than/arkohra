@@ -6,13 +6,16 @@
 #include "external/stb_truetype.h"
 
 typedef struct {
+  char path[512];
   unsigned char *data;
   stbtt_fontinfo info;
   int size;
   bool valid;
 } FontProbe;
 
+FontProbe font_probe_init(const char *path);
 FontProbe font_probe_load(const char *path);
+bool font_probe_ensure_loaded(FontProbe *p);
 void font_probe_unload(FontProbe *p);
 
 Font font_generate_sdf(const unsigned char *font_file_data, int font_file_size, int base_size, int *codepoints, int glyph_count);

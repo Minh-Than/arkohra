@@ -65,6 +65,7 @@ void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data, AppConfig
 void proj_setting_unload(ProjSettingData *proj_setting)
 {
   project_panel_unload(&proj_setting->project_panel);
+  UnloadShader(proj_setting->sdf_shader);
 
   for (int i = 0; i < proj_setting->font_fallbacks.size; i++)
   {
@@ -119,6 +120,11 @@ void proj_setting_reload_font(ProjSettingData *proj_setting, CachedFontProbes *f
   list_free(&missing_codepoints);
 
   if (proj_setting->project_panel.is_text_edited) proj_setting->project_panel.is_text_edited = false;
+}
+
+void proj_setting_apply_configs(ProjSettingData *proj_setting, AppConfigs *app_configs)
+{
+  proj_setting->gen_set_panel = general_setting_panel_init(app_configs);
 }
 
 void proj_setting_apply_chart(ProjSettingData *project_setting, ChartSettings *chart_settings, CachedFontProbes *font_probes)

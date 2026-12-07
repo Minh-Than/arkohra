@@ -4,8 +4,7 @@
 TextureGroup textures_init()
 {
   Texture2D kohracube_texture = LoadTexture("resources/gameplay/kohar.png");
-  GenTextureMipmaps(&kohracube_texture);
-  SetTextureFilter(kohracube_texture, TEXTURE_FILTER_TRILINEAR);
+  SetTextureFilter(kohracube_texture, TEXTURE_FILTER_BILINEAR);
 
   return (TextureGroup){ .kohra = kohracube_texture };
 }

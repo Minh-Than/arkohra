@@ -115,6 +115,24 @@ int bisect_left(List *list, const void *target, int (*compare)(const void *a, co
   return low;
 }
 
+void list_shrink(List *list)
+{
+  if (!list || list->size >= list->capacity) return;
+  if (list->size == 0)
+  {
+    free(list->data);
+    list->data = NULL;
+    list->capacity = 0;
+    return;
+  }
+
+  void *shrunk = realloc(list->data, list->size * list->elem_size);
+  if (shrunk == NULL) return;
+
+  list->data     = shrunk;
+  list->capacity = list->size;
+}
+
 void list_clear(List *list)
 {
   if (!list) return;
