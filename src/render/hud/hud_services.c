@@ -45,7 +45,7 @@ HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes 
   return service;
 }
 
-void hud_services_render(HudService *hud_service, RenderContext *render_ctx, Music *music)
+void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
 {
   ChartSettings *chart_settings = &render_ctx->chart_settings;
   AudioClock *audio_clock = &render_ctx->audio_clock;
@@ -95,7 +95,7 @@ void hud_services_render(HudService *hud_service, RenderContext *render_ctx, Mus
                                                                            -hud_service->progress_glow.height * 0.5f,
                                                                             hud_service->progress_glow.width,
                                                                             hud_service->progress_glow.height});
-        if (IsMusicValid(*music))
+        if (IsMusicValid(render_ctx->audio_clock.music))
         {
           if (is_glow_in_contact) glow_enlarge = 0.5f;
           if(!progress_glow_clicked && is_glow_in_contact && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -107,9 +107,8 @@ void hud_services_render(HudService *hud_service, RenderContext *render_ctx, Mus
           {
             progress_glow_x = Clamp(mouse.x - progress_glow_click_offset, 0.0f, bar_len);
             audio_ratio = Clamp(progress_glow_x / bar_len, 0.0f, 1.0f);
-            float seeking_second = ((float)render_ctx->audio_clock.total_audio_length * audio_ratio) / 1000.0f;
-            SeekMusicStream(*music, seeking_second);
-            audio_clock_seek(audio_clock, audio_ratio);
+            float target_ms = audio_ratio * denominator + (float)chart_settings->audio_offset;
+            audio_clock_seek_ms(audio_clock, target_ms);
           }
           if(IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && progress_glow_clicked)
           {

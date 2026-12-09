@@ -36,63 +36,46 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 #endif
 
 // TODO: Is there a better way/place for this?
-static void process_imported_project(const char* project_file, Music *music,
-                                     AppConfigs *app_configs, CachedFontProbes *font_probes,
+static void process_imported_project(const char* project_file, AppConfigs *app_configs, CachedFontProbes *font_probes,
                                      TrackService *track_service, NotesService *notes_service, HudService *hud_service, WindowService *window_service,
                                      ChartReader *chart_reader, RenderContext *render_ctx, SelectionService *selection_service,
                                      Shader *chart_shader, int *timing_loc, int *screenSize_loc)
 {
-  if (TextIsEqual(GetFileName(project_file), "project.json"))
-  {
-    // Pause audio before processing
-    PauseMusicStream(*music);
-    audio_clock_pause(&render_ctx->audio_clock);
+  if (!TextIsEqual(GetFileName(project_file), "project.json")) return;
 
-    if (chart_settings_load_from_project(&render_ctx->chart_settings, app_configs, project_file))
-    {
-      // Stop audio entirely
-      render_ctx->audio_clock.total_audio_length = 0;
-      StopMusicStream(*music);
-      UnloadMusicStream(*music);
-      *music = LoadMusicStream(render_ctx->chart_settings.audio_path);
-      music->looping = false;
-      render_ctx->audio_clock.total_audio_length = (int)roundf(GetMusicTimeLength(*music) * 1000.0f);
-      SetMusicPan(*music, 0.0f);
-      SetMusicVolume(*music, app_configs->music_volume);
+  // Pause audio before processing
+  audio_clock_pause(&render_ctx->audio_clock);
+  if (!chart_settings_load_from_project(&render_ctx->chart_settings, app_configs, project_file)) return;
 
-      selection_service_unload(selection_service);
+  // Stop audio entirely
+  audio_clock_unload(&render_ctx->audio_clock);
+  audio_clock_load(&render_ctx->audio_clock, app_configs, render_ctx->chart_settings.audio_path);
 
-      // Update chart reader
-      if(chart_reader->initialized) chart_reader_unload(chart_reader);
-      *chart_reader = chart_reader_parse(&render_ctx->chart_settings, &render_ctx->audio_clock);
-      // chart_settings_print(&render_ctx->chart_settings);
+  selection_service_unload(selection_service);
 
-      const char *fs_path = TextIsEqual(render_ctx->chart_settings.shader_fs_path, "")
-                            ? TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION)
-                            : render_ctx->chart_settings.shader_fs_path;
-      if (!(IsPathFile(fs_path) && IsFileExtension(fs_path, ".fs")))
-        fs_path = TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION);
+  // Update chart reader
+  if(chart_reader->initialized) chart_reader_unload(chart_reader);
+  *chart_reader = chart_reader_parse(&render_ctx->chart_settings, &render_ctx->audio_clock);
 
-      UnloadShader(*chart_shader);
-      *chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION), fs_path);
-      *timing_loc     = GetShaderLocation(*chart_shader, "timing");
-      *screenSize_loc = GetShaderLocation(*chart_shader, "screenSize");
+  const char *fs_path = TextIsEqual(render_ctx->chart_settings.shader_fs_path, "")
+                        ? TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION)
+                        : render_ctx->chart_settings.shader_fs_path;
+  if (!(IsPathFile(fs_path) && IsFileExtension(fs_path, ".fs")))
+    fs_path = TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION);
 
-      track_service_apply_chart(track_service, &render_ctx->chart_settings);
-      notes_service_apply_chart(notes_service, &render_ctx->chart_settings);
-      hud_service_apply_chart  (hud_service  , &render_ctx->chart_settings, font_probes);
+  UnloadShader(*chart_shader);
+  *chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION), fs_path);
+  *timing_loc     = GetShaderLocation(*chart_shader, "timing");
+  *screenSize_loc = GetShaderLocation(*chart_shader, "screenSize");
 
-      ProjSettingData *project_setting = (ProjSettingData *)window_service->project_setting.data;
-      proj_setting_apply_chart(project_setting, &render_ctx->chart_settings, font_probes);
+  track_service_apply_chart(track_service, &render_ctx->chart_settings);
+  notes_service_apply_chart(notes_service, &render_ctx->chart_settings);
+  hud_service_apply_chart  (hud_service  , &render_ctx->chart_settings, font_probes);
 
-      PlayMusicStream(*music);
-      PauseMusicStream(*music);
-      audio_clock_start(&render_ctx->audio_clock);
-      audio_clock_pause(&render_ctx->audio_clock);
+  ProjSettingData *project_setting = (ProjSettingData *)window_service->project_setting.data;
+  proj_setting_apply_chart(project_setting, &render_ctx->chart_settings, font_probes);
 
-      release_free_memory();
-    }
-  }
+  release_free_memory();
 }
 
 int main()
@@ -105,7 +88,9 @@ int main()
              (int)aspect_ratio_get_height((float)app_configs.screen_width, app_configs.screen_ratio),
              "arkohra");
   SetExitKey(KEY_NULL);
+  SetTargetFPS(app_configs.framerate);
 
+  InitAudioDevice();
 
   CachedFontProbes font_probes       = cached_font_probes_init();
   TrackService track_service         = track_service_init  (GLSL_VERSION);
@@ -126,10 +111,10 @@ int main()
   }
 
   // TODO: Figure out where to put these elsewhere more sensible:
-  // - chart shader + uniform locations
-  // - gameplay render texture
-  // - music thing
-  // - project file dialog input (drawing + handling)
+  // - [ ] chart shader + uniform locations
+  // - [ ] gameplay render texture
+  // - [x] music thing
+  // - [ ] project file dialog input (drawing + handling)
   Shader chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION),
                                    TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION));
   int timing_loc     = GetShaderLocation(chart_shader, "timing");
@@ -141,21 +126,10 @@ int main()
   RguiFileInput open_proj_input = rgui_fileinput_init("");
   list_push(&open_proj_input.extensions, ".json");
 
-  InitAudioDevice();
-
-  Music music = { 0 };
-  music.looping = false;
-  SetMusicPan(music, 0.0f);
-  SetMusicVolume(music, app_configs.music_volume);
-  PlayMusicStream(music);
-  PauseMusicStream(music);
-  audio_clock_pause(&render_ctx.audio_clock);
-
   // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
   float kohrotation = 0.0f;
   // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
 
-  SetTargetFPS(app_configs.framerate);
   rlSetClipPlanes(0.01f, 100.0f);
 
   while (!WindowShouldClose())
@@ -169,15 +143,16 @@ int main()
     {
       FilePathList dropped_file = LoadDroppedFiles();
       const char *project_file = dropped_file.paths[0];
-      process_imported_project(project_file, &music,
-                               &app_configs, &font_probes,
+      process_imported_project(project_file, &app_configs, &font_probes,
                                &track_service, &notes_service, &hud_service, &window_service,
                                &chart_reader, &render_ctx, &selection_service,
                                &chart_shader, &timing_loc, &screenSize_loc);
       UnloadDroppedFiles(dropped_file);
     }
 
+    // Logic/state handlers
     camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
+    audio_clock_handle_inputs(&render_ctx.audio_clock);
     window_services_handle_inputs(&window_service);
     selection_service_handle_inputs(&selection_service, &track_service, &window_service, chart_reader.initialized);
     window_services_window_check_oob(&window_service);
@@ -192,43 +167,6 @@ int main()
       SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
     }
 
-    if (IsMusicValid(music))
-    {
-      UpdateMusicStream(music);
-
-      if (!IsMusicStreamPlaying(music) && render_ctx.audio_clock.is_playing)
-        audio_clock_pause(&render_ctx.audio_clock);
-
-      if (IsKeyDown(KEY_LEFT_SHIFT) && IsKeyPressed(KEY_Q))
-      {
-        StopMusicStream(music);
-        PlayMusicStream(music);
-        PauseMusicStream(music);
-        audio_clock_start(&render_ctx.audio_clock);
-        audio_clock_pause(&render_ctx.audio_clock);
-      }
-      else if (IsKeyPressed(KEY_Q))
-      {
-        if (render_ctx.audio_clock.is_playing)
-        {
-          if(IsMusicStreamPlaying(music)) PauseMusicStream(music);
-          audio_clock_pause(&render_ctx.audio_clock);
-        }
-        else
-        {
-          if (render_ctx.audio_clock.accumulated_ms <= render_ctx.audio_clock.total_audio_length)
-          {
-            if (!IsMusicStreamPlaying(music))
-            {
-              PlayMusicStream(music);
-              SeekMusicStream(music, render_ctx.audio_clock.accumulated_ms / 1000.0f);
-            }
-            audio_clock_resume(&render_ctx.audio_clock);
-          }
-        }
-      }
-    }
-
     // Reload config.ini
     if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
         (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) &&
@@ -238,7 +176,7 @@ int main()
       app_configs = app_configs_init();
       app_configs.kohra = kohra;
       app_configs.should_recalibrate_camera = true;
-      SetMusicVolume(music, app_configs.music_volume);
+      SetMusicVolume(render_ctx.audio_clock.music, app_configs.music_volume);
       selection_service_unload(&selection_service);
 
       ProjSettingData *project_setting = (ProjSettingData *)window_service.project_setting.data;
@@ -267,7 +205,7 @@ int main()
       track_service_render_base_track(&track_service, &render_ctx, &chart_reader.render_lists);
       notes_service_render(&notes_service, &render_ctx, &chart_reader, &selection_service.raycast_results);
       track_service_render_sky_input(&track_service, &render_ctx, &chart_reader.render_lists);
-      hud_services_render(&hud_service, &render_ctx, &music);
+      hud_services_render(&hud_service, &render_ctx);
 
     EndTextureMode();
 
@@ -376,9 +314,9 @@ int main()
           chart_reader.high_z_clip      = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
         }
       }
-      if (IsMusicValid(music) && app_configs.should_apply_music_volume)
+      if (IsMusicValid(render_ctx.audio_clock.music) && app_configs.should_apply_music_volume)
       {
-        SetMusicVolume(music, app_configs.music_volume);
+        SetMusicVolume(render_ctx.audio_clock.music, app_configs.music_volume);
         app_configs.should_apply_music_volume = false;
       }
       if(app_configs.should_recalibrate_camera)
@@ -418,8 +356,7 @@ int main()
                           TextFormat("%s%s%s", open_proj_input.state.dirPathText, PATH_SEPERATOR, open_proj_input.state.fileNameText));
 
       const char* project_file = open_proj_input.file;
-      process_imported_project(project_file, &music,
-                               &app_configs, &font_probes,
+      process_imported_project(project_file, &app_configs, &font_probes,
                                &track_service, &notes_service, &hud_service, &window_service,
                                &chart_reader, &render_ctx, &selection_service,
                                &chart_shader, &timing_loc, &screenSize_loc);
@@ -429,8 +366,7 @@ int main()
 
   rgui_fileinput_unload(&open_proj_input);
 
-  StopMusicStream(music);
-  UnloadMusicStream(music);
+  audio_clock_unload(&render_ctx.audio_clock);
   CloseAudioDevice();
 
   // Unload stuffs
