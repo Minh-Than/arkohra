@@ -124,7 +124,7 @@ static void selection_service_update_note_state(SelectionService *selection_serv
   printf("selected count: %zu\n", selection_service->selected_notes.size);
 }
 
-void selection_service_handle_inputs(SelectionService *selection_service, WindowService *window_services)
+void selection_service_handle_inputs(SelectionService *selection_service)
 {
   bool has_update = false;
   static int range_select_tracker = -1;
@@ -132,10 +132,6 @@ void selection_service_handle_inputs(SelectionService *selection_service, Window
   if ((IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) &&
       IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) // Toggle select
   {
-    if (window_services->project_setting.is_visible &&
-        window_inst_bounded_cursor(&window_services->project_setting))
-      return;
-
     RaycastNote note_result;
     if (!selection_service_get_note_under_cursor_toggle(selection_service, &note_result)) return;
 
@@ -162,10 +158,6 @@ void selection_service_handle_inputs(SelectionService *selection_service, Window
   }
   else if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) // Single select
   {
-    if (window_services->project_setting.is_visible &&
-        window_inst_bounded_cursor(&window_services->project_setting))
-      return;
-
     RaycastNote note_result;
     if (selection_service_get_note_under_cursor(selection_service, &note_result))
     {

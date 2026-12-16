@@ -28,6 +28,11 @@ bool window_inst_bounded_cursor(WindowInst *window_inst)
   return CheckCollisionPointRec(GetMousePosition(), window_inst_get_rect(window_inst));
 }
 
+bool window_inst_bounded_visible_cursor(WindowInst *window_inst)
+{
+  return window_inst->is_visible && window_inst_bounded_cursor(window_inst);
+}
+
 void window_inst_ui_update(WindowInst *window_inst, int x, int y, int width, int height)
 {
   window_inst->x        = x;

@@ -25,6 +25,7 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 #include "windows/command_palette/window.h"
 #include "windows/project_setting/window.h"
 #include "windows/rgui_input_data.h"
+#include "windows/window_inst.h"
 #include "windows/window_services.h"
 
 #if defined(PLATFORM_DESKTOP)
@@ -152,7 +153,11 @@ int main()
     window_service_handle_inputs(&window_service);
     window_service_window_check_oob(&window_service);
     camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
-    if(!chart_reader.initialized) selection_service_handle_inputs(&selection_service, &window_service);
+    if(!chart_reader.initialized)
+    {
+      if (!window_inst_bounded_visible_cursor(&window_service.project_setting))
+        selection_service_handle_inputs(&selection_service);
+    }
 
     if (target.texture.width != GetRenderWidth() || target.texture.height != GetRenderHeight())
     {
