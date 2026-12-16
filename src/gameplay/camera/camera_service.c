@@ -1,7 +1,6 @@
 #include <math.h>
 #include <stdio.h>
 #include "camera_service.h"
-#include "data/app_configs/app_config.h"
 #include "raylib.h"
 #include "raymath.h"
 #include "../src/constants.h"
@@ -61,7 +60,7 @@ void recalibrate_camera(Camera3D *camera)
   camera->fovy          = Lerp(50.0f, 65.0f, aspect_adjustment);
 }
 
-void camera_handle_main_window_resize(Camera3D *camera, float playfield_ratio)
+void camera_handle_main_window_resize(Camera3D *camera, AspectRatio playfield_ratio)
 {
   static int prev_w = -1;
   static int prev_h = -1;

@@ -1,7 +1,7 @@
 #ifndef NOTES_SERVICE_H
 #define NOTES_SERVICE_H
 
-#include "data/app_configs/app_config.h"
+#include "data/app_configs/app_configs.h"
 #include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/arc_shader.h"
 #include "gameplay/chart_reader.h"
@@ -18,8 +18,9 @@ typedef struct {
   bool colorblind;
 }NotesService;
 
-NotesService notes_service_init(int glsl, AppConfigs *app_configs);
+NotesService notes_service_init(int glsl);
 void notes_service_render(NotesService *notes_service, RenderContext *render_ctx, ChartReader *chart_reader, List *raycast_results);
+void notes_service_load_configs(NotesService *notes_service, const AppConfigs *app_configs);
 void notes_service_apply_chart(NotesService *notes_service, ChartSettings *chart_settings);
 void notes_service_unload(NotesService *notes_service);
 

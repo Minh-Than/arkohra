@@ -2,17 +2,18 @@
 #include "raylib.h"
 #include "data/fonts/fonts_service.h"
 #include "windows/project_setting/events_panel.h"
+#include "windows/project_setting/general_panel.h"
 #include "windows/window_inst.h"
 #include "../project_setting/window.h"
 
-ProjSettingData proj_setting_init(int glsl, AppConfigs *app_configs, CachedFontProbes *font_probes)
+ProjSettingData proj_setting_init(int glsl, CachedFontProbes *font_probes)
 {
   ProjSettingData data = { 0 };
   data.setting_options_active = SETTING_GENERAL;
 
   data.project_panel = project_panel_init();
   data.events_panel = events_panel_init();
-  data.gen_set_panel = general_setting_panel_init(app_configs);
+  data.gen_set_panel = general_setting_panel_init();
 
   data.sdf_shader = LoadShader(0, TextFormat("resources/shaders/glsl%i/sdf.fs", glsl));
 
@@ -28,7 +29,7 @@ ProjSettingData proj_setting_init(int glsl, AppConfigs *app_configs, CachedFontP
   return data;
 }
 
-void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data, AppConfigs *app_configs,
+void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data,
                        List *timing_groups, CachedFontProbes *font_probes, bool is_chart_initiailzed)
 {
   if (!window_inst->is_visible) return;
@@ -42,19 +43,22 @@ void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data, AppConfig
   int content_x = window_inst->x + 8;
   int toggle_y  = (int)window_inst->y + 32;
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wc++11-narrowing"
   GuiToggleGroup((Rectangle){content_x, toggle_y, 56, 24},
                  "Project;Events;Settings", &data->setting_options_active);
+#pragma GCC diagnostic pop
 
   switch (data->setting_options_active)
   {
     case SETTING_PROJECT:
-      project_panel_draw(window_inst, &data->project_panel, is_chart_initiailzed, app_configs, data->sdf_shader, &data->font_fallbacks);
+      project_panel_draw(window_inst, &data->project_panel, is_chart_initiailzed, data->sdf_shader, &data->font_fallbacks);
       break;
     case SETTING_EVENTS:
       events_panel_draw(window_inst, &data->events_panel, is_chart_initiailzed, data->sdf_shader, timing_groups);
       break;
     case SETTING_GENERAL:
-      general_setting_panel_draw(window_inst, &data->gen_set_panel, app_configs, data->sdf_shader, &data->font_fallbacks);
+      general_setting_panel_draw(window_inst, &data->gen_set_panel, data->sdf_shader, &data->font_fallbacks);
       break;
   }
   if (data->project_panel.is_text_edited) proj_setting_reload_font(data, font_probes);
@@ -122,9 +126,16 @@ void proj_setting_reload_font(ProjSettingData *proj_setting, CachedFontProbes *f
   if (proj_setting->project_panel.is_text_edited) proj_setting->project_panel.is_text_edited = false;
 }
 
-void proj_setting_apply_configs(ProjSettingData *proj_setting, AppConfigs *app_configs)
+void proj_setting_load_configs(ProjSettingData *proj_set_data, const AppConfigs *app_configs)
 {
-  proj_setting->gen_set_panel = general_setting_panel_init(app_configs);
+  GeneralSettingPanel *gen_set_panel = &proj_set_data->gen_set_panel;
+  general_setting_panel_load_values(gen_set_panel, app_configs);
+}
+
+void proj_setting_commit_configs(ProjSettingData *proj_set_data, AppConfigs *app_configs)
+{
+  GeneralSettingPanel *gen_set_panel = &proj_set_data->gen_set_panel;
+  general_setting_panel_commit_values(gen_set_panel, app_configs);
 }
 
 void proj_setting_apply_chart(ProjSettingData *project_setting, ChartSettings *chart_settings, CachedFontProbes *font_probes)

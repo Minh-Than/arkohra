@@ -1,10 +1,11 @@
+#include <stdio.h>
 #include "raylib.h"
-#include "libraries/raygui.h"
 #include "constants.h"
 #include "rgui_input_data.h"
-#include "data/app_configs/app_config.h"
-#include "data/custom_types/custom_types.h"
 #include "raymath.h"
+#include "resource_util.h"
+#include "libraries/raygui.h"
+#include "data/custom_types/custom_types.h"
 
 RguiTextInput rgui_textinput_init(const char* value)
 {

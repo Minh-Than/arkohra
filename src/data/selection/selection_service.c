@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "raylib.h"
 #include "selection_service.h"
 #include "data/custom_types/dynamic_list.h"

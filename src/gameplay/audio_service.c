@@ -2,14 +2,14 @@
 #include "raymath.h"
 #include "audio_service.h"
 
-void audio_clock_load(AudioClock *clock, AppConfigs *app_configs, const char *audio_path)
+void audio_clock_load(AudioClock *clock, float music_volume, const char *audio_path)
 {
   if (IsMusicValid(clock->music)) audio_clock_unload(clock);
 
   clock->music = LoadMusicStream(audio_path);
   clock->music.looping = false;
   SetMusicPan(clock->music, 0.0f);
-  SetMusicVolume(clock->music, app_configs->music_volume);
+  SetMusicVolume(clock->music, music_volume);
   
   clock->total_audio_length = IsMusicValid(clock->music) 
                               ? (int)roundf(GetMusicTimeLength(clock->music) * 1000.0f)

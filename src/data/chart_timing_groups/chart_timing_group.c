@@ -3,6 +3,7 @@
 #include <string.h>
 #include "raylib.h"
 #include "constants.h"
+#include "resource_util.h"
 #include "chart_timing_group.h"
 #include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/gameplay_events.h"

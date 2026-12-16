@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <math.h>
-#include "data/app_configs/app_config.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
+#include "resource_util.h"
 #include "color_services.h"
 #include "constants.h"
 #include "hud_services.h"
@@ -12,7 +12,7 @@
 #include "data/fonts/fonts_service.h"
 #include "gameplay/audio_service.h"
 
-HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes *font_probes)
+HudService hud_service_init(int glsl, CachedFontProbes *font_probes)
 {
   HudService service = { 0 };
   service.sdf_shader    = LoadShader(0, TextFormat("resources/shaders/glsl%i/sdf.fs", glsl));
@@ -39,13 +39,12 @@ HudService hud_service_init(int glsl, AppConfigs *app_configs, CachedFontProbes 
   service.progress_glow = LoadTexture("resources/gameplay/HUD/ProgressGlow.png");
   SetTextureFilter(service.jacket_img, TEXTURE_FILTER_BILINEAR);
 
-  service.playfield_ratio = app_configs->screen_ratio;
   text_copy_bounded(service.jacket_path, sizeof(service.jacket_path), "");
 
   return service;
 }
 
-void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
+void hud_service_render(HudService *hud_service, RenderContext *render_ctx)
 {
   ChartSettings *chart_settings = &render_ctx->chart_settings;
   AudioClock *audio_clock = &render_ctx->audio_clock;
@@ -185,6 +184,11 @@ void hud_services_render(HudService *hud_service, RenderContext *render_ctx)
       EndShaderMode();
     rlPopMatrix();
   rlPopMatrix();
+}
+
+void hud_service_load_configs(HudService *hud_service, const AppConfigs *app_configs)
+{
+  hud_service->playfield_ratio = app_configs->screen_ratio;
 }
 
 void hud_service_apply_chart(HudService *hud_service, ChartSettings *chart_settings, CachedFontProbes *font_probes)

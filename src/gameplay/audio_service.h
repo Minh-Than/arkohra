@@ -2,7 +2,6 @@
 #define AUDIO_SERVICE_H
 
 #include <stdbool.h>
-#include "data/app_configs/app_config.h"
 #include "raylib.h"
 
 typedef struct
@@ -15,7 +14,7 @@ typedef struct
   Music music;
 } AudioClock;
 
-void audio_clock_load(AudioClock *clock, AppConfigs *app_configs, const char *audio_path);
+void audio_clock_load(AudioClock *clock, float music_volume, const char *audio_path);
 void audio_clock_play(AudioClock *clock);
 void audio_clock_pause(AudioClock *clock);
 void audio_clock_stop(AudioClock *clock);

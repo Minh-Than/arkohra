@@ -3,7 +3,6 @@
 
 #include <stdbool.h>
 #include <sys/param.h>
-#include "data/app_configs/app_config.h"
 #include "render/texture/single_line_type.h"
 #include "render/texture/skin_side.h"
 
@@ -33,8 +32,8 @@ typedef struct {
   float scroll_speed;
 } ChartSettings;
 
-ChartSettings chart_settings_init(AppConfigs *app_configs);
-bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs *app_configs, const char *project_file_path);
+ChartSettings chart_settings_init(float scroll_speed);
+bool chart_settings_load_from_project(ChartSettings *chart_settings, float scroll_speed, const char *project_file_path);
 void chart_settings_print(ChartSettings *chart_settings);
 
 #endif // CHART_SETTINGS_H

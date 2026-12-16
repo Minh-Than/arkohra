@@ -6,7 +6,7 @@
 #include "windows/project_setting/window.h"
 #include "windows/window_inst.h"
 
-WindowService window_services_init(int glsl, AppConfigs *app_configs, CachedFontProbes *font_probes)
+WindowService window_service_init(int glsl, CachedFontProbes *font_probes)
 {
   // Command Palette
   WindowInst command_palette   = window_inst_init(WINDOW_COMMAND_PALETTE,
@@ -21,7 +21,7 @@ WindowService window_services_init(int glsl, AppConfigs *app_configs, CachedFont
                                                         (GetScreenWidth() - PROJ_SET_SIZE_X) / 2, (GetScreenHeight() - PROJ_SET_SIZE_Y) / 2,
                                                         PROJ_SET_SIZE_X, PROJ_SET_SIZE_Y);
   ProjSettingData *proj_setting_data = (ProjSettingData *)malloc(sizeof(ProjSettingData));
-  *proj_setting_data                 = proj_setting_init(glsl, app_configs, font_probes);
+  *proj_setting_data                 = proj_setting_init(glsl, font_probes);
   project_setting.data               = proj_setting_data;
 
   WindowService service = {
@@ -32,7 +32,19 @@ WindowService window_services_init(int glsl, AppConfigs *app_configs, CachedFont
   return service;
 }
 
-void window_services_handle_inputs(WindowService *window_service)
+void window_service_load_configs(WindowService *window_service, const AppConfigs* app_configs)
+{
+  ProjSettingData *proj_set_data = (ProjSettingData *)window_service->project_setting.data;
+  proj_setting_load_configs(proj_set_data, app_configs);
+}
+
+void window_service_commit_configs(WindowService *window_service, AppConfigs* app_configs)
+{
+  ProjSettingData *proj_set_data = (ProjSettingData *)window_service->project_setting.data;
+  proj_setting_commit_configs(proj_set_data, app_configs);
+}
+
+void window_service_handle_inputs(WindowService *window_service)
 {
   if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
       (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) &&
@@ -53,13 +65,13 @@ void window_services_handle_inputs(WindowService *window_service)
   }
 }
 
-void window_services_window_check_oob(WindowService *window_services)
+void window_service_window_check_oob(WindowService *window_services)
 {
   if (!IsWindowResized()) return;
   window_inst_oob_reposition(&window_services->project_setting);
 }
 
-void windows_services_unload(WindowService *window_services)
+void windows_service_unload(WindowService *window_services)
 {
   window_inst_unload(&window_services->command_palette);
 

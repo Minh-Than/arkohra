@@ -12,7 +12,7 @@
 #include "render/note_render_lists.h"
 #include "render/utils/drawing.h"
 
-NotesService notes_service_init(int glsl, AppConfigs *app_configs)
+NotesService notes_service_init(int glsl)
 {
   NotesService service;
   service.tap_tex              = LoadTexture("resources/gameplay/Note/Light/TapNoteLight.png");
@@ -52,7 +52,6 @@ NotesService notes_service_init(int glsl, AppConfigs *app_configs)
   service.arc_head         = arc_generate_head_mesh(&service.arc_tex, &arc_shader);
 
   service.skin_side = SK_LIGHT;
-  service.colorblind = app_configs->colorblind;
 
   return service;
 }
@@ -429,6 +428,11 @@ void notes_service_render(NotesService *notes_service, RenderContext *render_ctx
 
   if (raycast_results->size > 1)
     list_remove_dups(raycast_results, raycast_note_compare_distance_asc, raycast_note_compare_data);
+}
+
+void notes_service_load_configs(NotesService *notes_service, const AppConfigs *app_configs)
+{
+  notes_service->colorblind = app_configs->colorblind;
 }
 
 void notes_service_apply_chart(NotesService *notes_service, ChartSettings *chart_settings)

@@ -1,8 +1,11 @@
 #include <float.h>
 #include <limits.h>
+#include <stdio.h>
+#include <string.h>
 #include "libraries/raygui.h"
 #include "raymath.h"
 #include "constants.h"
+#include "resource_util.h"
 #include "data/fonts/fonts_service.h"
 #include "project_panel.h"
 
@@ -32,7 +35,7 @@ ProjectPanel project_panel_init()
 }
 
 void project_panel_draw(WindowInst* window_inst, ProjectPanel *project_panel, bool is_chart_initiailzed,
-                        AppConfigs *app_configs, Shader sdf_shader, List *font_fallbacks)
+                        Shader sdf_shader, List *font_fallbacks)
 {
 
   int content_x = window_inst->x + 8;

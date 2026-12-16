@@ -1,21 +1,9 @@
-#ifndef APP_CONFIG_H
-#define APP_CONFIG_H
+#ifndef APP_CONFIGS_H
+#define APP_CONFIGS_H
 
 #include <stdbool.h>
 #include <sys/param.h>
-#include "libraries/rini.h"
-#include "resource_util.h"
-
-typedef enum {
-  ASPECT_16_9 = 0,
-  ASPECT_20_9 = 1,
-  ASPECT_18_9 = 2,
-  ASPECT_4_3  = 3,
-  ASPECT_3_2  = 4,
-} AspectRatio;
-
-float aspect_ratio_get_height(float width, AspectRatio ratio);
-float aspect_ratio_get_width(float height, AspectRatio ratio);
+#include "data/app_configs/aspect_ratio.h"
 
 typedef struct
 {
@@ -36,4 +24,4 @@ typedef struct
 AppConfigs app_configs_init();
 void app_configs_write_to_file(AppConfigs *app_configs);
 
-#endif // APP_CONFIG_H
+#endif // APP_CONFIGS_H

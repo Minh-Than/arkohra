@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "resource_util.h"
 #include "chart_settings.h"
 #include "color_services.h"
 #include "constants.h"
@@ -8,14 +9,14 @@
 #include "render/texture/single_line_type.h"
 #include "render/texture/skin_side.h"
 
-ChartSettings chart_settings_init(AppConfigs *app_configs)
+ChartSettings chart_settings_init(float scroll_speed)
 {
   ChartSettings settings = { 0 };
   settings.base_bpm = 100.0f;
   settings.sync_base_bpm = false;
   settings.audio_offset = 0;
   settings.chart_constant = 0.0f;
-  settings.scroll_speed = app_configs->scroll_speed;
+  settings.scroll_speed = scroll_speed;
   settings.skin_side = SK_LIGHT;
   settings.skin_track = SK_LIGHT;
   settings.sl_type = SL_NONE;
@@ -27,7 +28,7 @@ ChartSettings chart_settings_init(AppConfigs *app_configs)
   return settings;
 }
 
-bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs *app_configs, const char *project_file_path)
+bool chart_settings_load_from_project(ChartSettings *chart_settings, float scroll_speed, const char *project_file_path)
 {
   const char *dir = GetDirectoryPath(project_file_path);
   char *project_json_text = LoadFileText(project_file_path);
@@ -65,7 +66,7 @@ bool chart_settings_load_from_project(ChartSettings *chart_settings, AppConfigs 
     if (!cJSON_IsString(audio_path)) goto jump_false;
 
     // Reset chart settings
-    *chart_settings = chart_settings_init(app_configs);
+    *chart_settings = chart_settings_init(scroll_speed);
 
     text_copy_bounded(chart_settings->chart_path, MAXPATHLEN, TextFormat("%s/%s", dir, chart_path->valuestring));
     text_copy_bounded(chart_settings->audio_path, MAXPATHLEN, TextFormat("%s/%s", dir, audio_path->valuestring));

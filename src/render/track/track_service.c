@@ -1,7 +1,9 @@
+#include <string.h>
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"
 #include "constants.h"
+#include "resource_util.h"
 #include "track_service.h"
 #include "data/gameplay_events/timing_event.h"
 #include "data/keyframe/value_channel.h"

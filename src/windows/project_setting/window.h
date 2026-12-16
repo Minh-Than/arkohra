@@ -4,7 +4,7 @@
 #include "data/custom_types/dynamic_list.h"
 #include "data/fonts/fonts_service.h"
 #include "raylib.h"
-#include "data/app_configs/app_config.h"
+#include "data/app_configs/app_configs.h"
 #include "data/chart_settings/chart_settings.h"
 #include "windows/project_setting/general_panel.h"
 #include "windows/project_setting/events_panel.h"
@@ -29,12 +29,13 @@ typedef struct
   List font_fallbacks;
 } ProjSettingData;
 
-ProjSettingData proj_setting_init(int glsl, AppConfigs *app_configs, CachedFontProbes *font_probes);
-void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data, AppConfigs *app_configs,
+ProjSettingData proj_setting_init(int glsl, CachedFontProbes *font_probes);
+void proj_setting_draw(WindowInst* window_inst, ProjSettingData *data,
                        List *timing_groups, CachedFontProbes *font_probes, bool is_chart_initiailzed);
 void proj_setting_unload(ProjSettingData *proj_setting);
 void proj_setting_reload_font(ProjSettingData *proj_setting, CachedFontProbes *font_probes);
-void proj_setting_apply_configs(ProjSettingData *proj_setting, AppConfigs *app_configs);
+void proj_setting_load_configs(ProjSettingData *proj_set_data, const AppConfigs *app_configs);
+void proj_setting_commit_configs(ProjSettingData *proj_set_data, AppConfigs *app_configs);
 void proj_setting_apply_chart(ProjSettingData *project_setting, ChartSettings *chart_settings, CachedFontProbes *font_probes);
 
 #endif // WIN_PROJECT_SETTING

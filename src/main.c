@@ -4,16 +4,15 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 */
 
 #include "raylib.h"
-#include "libraries/raygui.h"
-#include "raymath.h"
 #include "rlgl.h"
-#include "libraries/memu.h"
 #include "constants.h"
-#include "data/app_configs/app_config.h"
+#include "resource_util.h"
+#include "libraries/raygui.h"
+#include "data/app_configs/app_configs.h"
+#include "data/app_configs/app_configs_services.h"
 #include "data/chart_settings/chart_settings.h"
 #include "data/fonts/fonts_service.h"
 #include "data/selection/selection_service.h"
-#include "gameplay/arc_formula.h"
 #include "gameplay/audio_service.h"
 #include "gameplay/camera/camera_service.h"
 #include "gameplay/chart_reader.h"
@@ -26,7 +25,6 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 #include "windows/command_palette/window.h"
 #include "windows/project_setting/window.h"
 #include "windows/rgui_input_data.h"
-#include "windows/window_inst.h"
 #include "windows/window_services.h"
 
 #if defined(PLATFORM_DESKTOP)
@@ -43,37 +41,36 @@ static void process_imported_project(const char* project_file, AppConfigs *app_c
 {
   if (!TextIsEqual(GetFileName(project_file), "project.json")) return;
 
-  // Pause audio before processing
-  audio_clock_pause(&render_ctx->audio_clock);
-  if (!chart_settings_load_from_project(&render_ctx->chart_settings, app_configs, project_file)) return;
+  ChartSettings *chart_settings = &render_ctx->chart_settings;
+  AudioClock *audio_clock = &render_ctx->audio_clock;
 
-  // Stop audio entirely
-  audio_clock_unload(&render_ctx->audio_clock);
-  audio_clock_load(&render_ctx->audio_clock, app_configs, render_ctx->chart_settings.audio_path);
+  audio_clock_pause(audio_clock);
+  if (!chart_settings_load_from_project(chart_settings, app_configs->scroll_speed, project_file)) return;
 
   selection_service_unload(selection_service);
+  audio_clock_unload(audio_clock);
+  audio_clock_load(audio_clock, app_configs->music_volume, chart_settings->audio_path);
 
-  // Update chart reader
   if(chart_reader->initialized) chart_reader_unload(chart_reader);
-  *chart_reader = chart_reader_parse(&render_ctx->chart_settings, &render_ctx->audio_clock);
+  *chart_reader = chart_reader_parse(chart_settings, audio_clock);
 
-  const char *fs_path = TextIsEqual(render_ctx->chart_settings.shader_fs_path, "")
+  const char *fs_path = TextIsEqual(chart_settings->shader_fs_path, "")
                         ? TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION)
-                        : render_ctx->chart_settings.shader_fs_path;
+                        : chart_settings->shader_fs_path;
   if (!(IsPathFile(fs_path) && IsFileExtension(fs_path, ".fs")))
     fs_path = TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION);
 
   UnloadShader(*chart_shader);
-  *chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION), fs_path);
+  *chart_shader   = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION), fs_path);
   *timing_loc     = GetShaderLocation(*chart_shader, "timing");
   *screenSize_loc = GetShaderLocation(*chart_shader, "screenSize");
 
-  track_service_apply_chart(track_service, &render_ctx->chart_settings);
-  notes_service_apply_chart(notes_service, &render_ctx->chart_settings);
-  hud_service_apply_chart  (hud_service  , &render_ctx->chart_settings, font_probes);
+  track_service_apply_chart(track_service, chart_settings);
+  notes_service_apply_chart(notes_service, chart_settings);
+  hud_service_apply_chart  (hud_service  , chart_settings, font_probes);
 
   ProjSettingData *project_setting = (ProjSettingData *)window_service->project_setting.data;
-  proj_setting_apply_chart(project_setting, &render_ctx->chart_settings, font_probes);
+  proj_setting_apply_chart(project_setting, chart_settings, font_probes);
 
   release_free_memory();
 }
@@ -88,27 +85,24 @@ int main()
              (int)aspect_ratio_get_height((float)app_configs.screen_width, app_configs.screen_ratio),
              "arkohra");
   SetExitKey(KEY_NULL);
-  SetTargetFPS(app_configs.framerate);
 
   InitAudioDevice();
 
   CachedFontProbes font_probes       = cached_font_probes_init();
-  TrackService track_service         = track_service_init  (GLSL_VERSION);
-  NotesService notes_service         = notes_service_init  (GLSL_VERSION, &app_configs);
-  HudService hud_service             = hud_service_init    (GLSL_VERSION, &app_configs, &font_probes);
-  WindowService window_service       = window_services_init(GLSL_VERSION, &app_configs, &font_probes);
+  TrackService track_service         = track_service_init (GLSL_VERSION);
+  NotesService notes_service         = notes_service_init (GLSL_VERSION);
+  HudService hud_service             = hud_service_init   (GLSL_VERSION, &font_probes);
+  WindowService window_service       = window_service_init(GLSL_VERSION, &font_probes);
   SelectionService selection_service = selection_service_init();
   TextureGroup texture_group = textures_init(); // For now contains kohra
 
-  // TODO: ChartReader + RenderContext as a whole feels too random
-  ChartReader chart_reader  = { 0 };
-  RenderContext render_ctx = render_context_init(&app_configs);
+  notes_service_load_configs (&notes_service , &app_configs);
+  hud_service_load_configs   (&hud_service   , &app_configs);
+  window_service_load_configs(&window_service, &app_configs);
 
-  // Initial resize to prevent auto aligning to screen
-  {
-    SetWindowSize(app_configs.screen_width, (int)aspect_ratio_get_height((float)app_configs.screen_width, app_configs.screen_ratio));
-    recalibrate_camera(&render_ctx.camera);
-  }
+  // TODO: ChartReader + RenderContext as a whole feels too random
+  ChartReader chart_reader = { 0 };
+  RenderContext render_ctx = render_context_init(app_configs.scroll_speed);
 
   // TODO: Figure out where to put these elsewhere more sensible:
   // - [ ] chart shader + uniform locations
@@ -131,7 +125,6 @@ int main()
   // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
 
   rlSetClipPlanes(0.01f, 100.0f);
-
   while (!WindowShouldClose())
   {
     if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
@@ -151,13 +144,15 @@ int main()
     }
 
     // Logic/state handlers
-    camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
-    audio_clock_handle_inputs(&render_ctx.audio_clock);
-    window_services_handle_inputs(&window_service);
-    selection_service_handle_inputs(&selection_service, &track_service, &window_service, chart_reader.initialized);
-    window_services_window_check_oob(&window_service);
-
+    app_configs_handle_inputs(&app_configs, &window_service);
+    app_configs_apply_values(&app_configs, &notes_service, &hud_service, &chart_reader,
+                             &render_ctx.chart_settings, &render_ctx.audio_clock, &render_ctx.camera);
     track_service_update_scroll_offset(&track_service, &render_ctx, &chart_reader);
+    audio_clock_handle_inputs(&render_ctx.audio_clock);
+    window_service_handle_inputs(&window_service);
+    window_service_window_check_oob(&window_service);
+    selection_service_handle_inputs(&selection_service, &track_service, &window_service, chart_reader.initialized);
+    camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
 
     if (target.texture.width != GetRenderWidth() || target.texture.height != GetRenderHeight())
     {
@@ -167,31 +162,6 @@ int main()
       SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
     }
 
-    // Reload config.ini
-    if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
-        (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) &&
-        IsKeyPressed(KEY_R))
-    {
-      bool kohra = app_configs.kohra;
-      app_configs = app_configs_init();
-      app_configs.kohra = kohra;
-      app_configs.should_recalibrate_camera = true;
-      SetMusicVolume(render_ctx.audio_clock.music, app_configs.music_volume);
-      selection_service_unload(&selection_service);
-
-      ProjSettingData *project_setting = (ProjSettingData *)window_service.project_setting.data;
-      proj_setting_apply_configs(project_setting, &app_configs);
-
-      release_free_memory();
-    }
-
-    // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
-    if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
-        (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) &&
-        IsKeyPressed(KEY_K))
-      app_configs.kohra = !app_configs.kohra;
-    // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
-
     BeginTextureMode(target);
       rlMatrixMode(RL_PROJECTION);
       rlLoadIdentity();
@@ -200,18 +170,17 @@ int main()
       rlLoadIdentity();
       ClearBackground(WHITE);
 
-      // Gameplay scene
-      // Order: Base track -> Notes -> Sky Input/Label -> HUD -> Windows
+      // Gameplay scene in order: Base track -> Notes -> Sky Input/Label -> HUD -> Windows
       track_service_render_base_track(&track_service, &render_ctx, &chart_reader.render_lists);
       notes_service_render(&notes_service, &render_ctx, &chart_reader, &selection_service.raycast_results);
       track_service_render_sky_input(&track_service, &render_ctx, &chart_reader.render_lists);
-      hud_services_render(&hud_service, &render_ctx);
-
+      hud_service_render(&hud_service, &render_ctx);
     EndTextureMode();
 
     BeginDrawing();
       ClearBackground(WHITE);
 
+      // Rendering gameplay scene layer...
       float timing = (audio_clock_get_time_ms(&render_ctx.audio_clock) - render_ctx.chart_settings.audio_offset);
       float screen_size[2] = {(float)GetRenderWidth(), (float)GetRenderHeight()};
       SetShaderValue(chart_shader, timing_loc, &timing, SHADER_UNIFORM_FLOAT);
@@ -224,119 +193,24 @@ int main()
                        Vector2Zero(), 0.0f, WHITE);
       EndShaderMode();
 
-      if(!chart_reader.initialized)
-      {
-        int width = GetScreenWidth();
-        int height = GetScreenHeight();
-        DrawRectangle(0, 0, width, height, (Color){0, 0, 0, 180});
-
-        int icon_pixel_size = 10;
-        int prompt_panel_height = 16*icon_pixel_size + 20 + 80 + 40 + 40;
-
-        int icon_x = (width - 16 * icon_pixel_size) / 2;
-        int icon_y = ((height - prompt_panel_height) / 2) - icon_pixel_size;
-        GuiDrawIcon(ICON_FILE_OPEN, icon_x, icon_y - icon_pixel_size, icon_pixel_size, WHITE);
-
-        const char* import_prompt_text = "Import a 'project.json' file by either:";
-        int import_prompt_fz = 30;
-        int import_prompt_x  = (width - MeasureText(import_prompt_text, import_prompt_fz)) / 2;
-        int import_prompt_y  = icon_y + 16 * icon_pixel_size;
-        DrawText(import_prompt_text, import_prompt_x, import_prompt_y, import_prompt_fz, WHITE);
-
-        const char* drag_n_drop_text = "Drag & drop";
-        int drag_n_drop_fz = 30;
-        int drag_n_drop_x  = (width - MeasureText(drag_n_drop_text, drag_n_drop_fz)) / 2;
-        int drag_n_drop_y  = import_prompt_y + 80;
-        DrawText(drag_n_drop_text, drag_n_drop_x, drag_n_drop_y, drag_n_drop_fz, WHITE);
-
-        const char* or_text = "or";
-        int or_fz = 25;
-        int or_x  = (width - MeasureText(or_text, or_fz)) / 2;
-        int or_y  = drag_n_drop_y + 40;
-        DrawText(or_text, or_x, or_y, or_fz, WHITE);
-
-        const char* ctrl_o_text = "CTRL/CMD+O to open file manager";
-        int ctrl_o_fz = 30;
-        int ctrl_o_x  = (width - MeasureText(ctrl_o_text, ctrl_o_fz)) / 2;
-        int ctrl_o_y  = or_y + 40;
-        DrawText(ctrl_o_text, ctrl_o_x, ctrl_o_y, ctrl_o_fz, WHITE);
-      }
+      if(!chart_reader.initialized) draw_starting_panel();
 
       // Windows
       cmd_palette_draw (&window_service.command_palette, (CmdPltData *)window_service.command_palette.data);
       proj_setting_draw(&window_service.project_setting, (ProjSettingData *)window_service.project_setting.data,
-                        &app_configs, &chart_reader.timing_groups, &font_probes, chart_reader.initialized);
+                        &chart_reader.timing_groups, &font_probes, chart_reader.initialized);
+      window_service_commit_configs(&window_service, &app_configs);
 
-      // Draw framerate stuffs
-      if (app_configs.show_framerate)
-      {
-        DrawRectangle(0, 0, 270, 70, (Color){50, 50, 50, 180});
-        DrawFPS(5, 5);
-        DrawText(TextFormat("curr mem usage: %s", get_readable_mem_size(memu_get_curr_rss())), 5, 25, 20, LIME);
-        DrawText(TextFormat("peak mem usage: %s", get_readable_mem_size(memu_get_peak_rss())), 5, 45, 20, LIME);
-      }
+      if (app_configs.show_framerate) draw_framerate_thingy();
 
       GuiWindowFileDialog(&open_proj_input.state);
 
       // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
-      if (app_configs.kohra)
-      {
-        kohrotation += 8.0f * GetFrameTime() * app_configs.kohra_speed;
-        if (kohrotation > 360.0f) kohrotation = 0.0f;
-        Vector3 rotations = { 0.0f, kohrotation + 180.0f, -kohrotation };
-        Vector3 axes = { 0.0f, 1.0f, 1.0f };
-        Vector3 translation = { 0.0f, 2.0f, 0.0f };
-        Vector3 scale = Vector3Scale(Vector3One(), app_configs.kohra_scale);
-        BeginMode3D(render_ctx.camera);
-          DrawKohraCube(texture_group.kohra, Vector3Zero(),
-                        KOHRA_SIZE, KOHRA_SIZE, KOHRA_SIZE,
-                        rotations, axes, translation, scale, WHITE);
-        EndMode3D();
-      }
+      if (app_configs.kohra) draw_kohra(&kohrotation, app_configs.kohra_speed, app_configs.kohra_scale, render_ctx.camera, texture_group.kohra);
       // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
 
     // end the frame and get ready for the next one  (display frame, poll input, etc...)
     EndDrawing();
-
-    // Temp place to update AppConfigs values to other places if needed
-    {
-      if(app_configs.colorblind != notes_service.colorblind)
-        notes_service.colorblind = app_configs.colorblind;
-      if (app_configs.screen_ratio != hud_service.playfield_ratio)
-        hud_service.playfield_ratio = app_configs.screen_ratio;
-      if(chart_reader.initialized)
-      {
-        if(fabsf(app_configs.scroll_speed - render_ctx.chart_settings.scroll_speed) > 1e-6)
-        {
-          ChartSettings *chart_settings = &render_ctx.chart_settings;
-          chart_settings->scroll_speed  = app_configs.scroll_speed;
-          chart_reader.low_z_clip       = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-          chart_reader.high_z_clip      = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-        }
-      }
-      if (IsMusicValid(render_ctx.audio_clock.music) && app_configs.should_apply_music_volume)
-      {
-        SetMusicVolume(render_ctx.audio_clock.music, app_configs.music_volume);
-        app_configs.should_apply_music_volume = false;
-      }
-      if(app_configs.should_recalibrate_camera)
-      {
-        SetWindowSize(GetScreenWidth(), (int)aspect_ratio_get_height((float)GetScreenWidth(), app_configs.screen_ratio));
-        recalibrate_camera(&render_ctx.camera);
-        app_configs.should_recalibrate_camera = false;
-      }
-      if(app_configs.should_apply_screen_scale)
-      {
-        SetWindowSize(app_configs.screen_width, (int)aspect_ratio_get_height((float)app_configs.screen_width, app_configs.screen_ratio));
-        recalibrate_camera(&render_ctx.camera);
-        app_configs.should_apply_screen_scale = false;
-      }
-      if(app_configs.should_apply_cap_framerate)
-      {
-        SetTargetFPS(app_configs.framerate);
-        app_configs.should_apply_cap_framerate = false;
-      }
-    }
 
     if(open_proj_input.state.SelectFilePressed)
     {
@@ -375,7 +249,7 @@ int main()
   notes_service_unload(&notes_service);
   hud_service_unload(&hud_service);
   textures_unload(&texture_group);
-  windows_services_unload(&window_service);
+  windows_service_unload(&window_service);
   cached_font_probes_unload(&font_probes);
   selection_service_unload(&selection_service);
   UnloadShader(chart_shader);
