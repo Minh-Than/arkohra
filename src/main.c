@@ -151,8 +151,8 @@ int main()
     audio_clock_handle_inputs(&render_ctx.audio_clock);
     window_service_handle_inputs(&window_service);
     window_service_window_check_oob(&window_service);
-    selection_service_handle_inputs(&selection_service, &track_service, &window_service, chart_reader.initialized);
     camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
+    if(!chart_reader.initialized) selection_service_handle_inputs(&selection_service, &window_service);
 
     if (target.texture.width != GetRenderWidth() || target.texture.height != GetRenderHeight())
     {

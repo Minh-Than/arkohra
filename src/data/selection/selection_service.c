@@ -124,9 +124,8 @@ static void selection_service_update_note_state(SelectionService *selection_serv
   printf("selected count: %zu\n", selection_service->selected_notes.size);
 }
 
-void selection_service_handle_inputs(SelectionService *selection_service, TrackService *track_service, WindowService *window_services, bool is_chart_initiailzed)
+void selection_service_handle_inputs(SelectionService *selection_service, WindowService *window_services)
 {
-  if (!is_chart_initiailzed) return;
   bool has_update = false;
   static int range_select_tracker = -1;
 
