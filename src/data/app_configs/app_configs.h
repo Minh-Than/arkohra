@@ -22,6 +22,7 @@ typedef struct
 } AppConfigs;
 
 AppConfigs app_configs_init();
+bool app_configs_handle_inputs(AppConfigs *app_configs);
 void app_configs_write_to_file(AppConfigs *app_configs);
 
 #endif // APP_CONFIGS_H

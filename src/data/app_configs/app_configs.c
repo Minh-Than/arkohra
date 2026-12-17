@@ -3,10 +3,7 @@
 #include "raymath.h"
 #include "resource_util.h"
 #include "data/app_configs/aspect_ratio.h"
-#include "gameplay/arc_formula.h"
-#include "gameplay/camera/camera_service.h"
 #include "app_configs.h"
-#include "app_configs_services.h"
 
 AppConfigs app_configs_init()
 {
@@ -55,52 +52,7 @@ AppConfigs app_configs_init()
   return configs;
 }
 
-void app_configs_apply_values(AppConfigs *app_configs,
-                              NotesService *notes_service,
-                              HudService *hud_service,
-                              ChartReader *chart_reader,
-                              ChartSettings *chart_settings,
-                              AudioClock *gameplay_audio,
-                              Camera *gameplay_camera)
-{
-  if(app_configs->colorblind != notes_service->colorblind)
-    notes_service->colorblind = app_configs->colorblind;
-  if (app_configs->screen_ratio != hud_service->playfield_ratio)
-    hud_service->playfield_ratio = app_configs->screen_ratio;
-  if(chart_reader->initialized)
-  {
-    if(fabsf(app_configs->scroll_speed - chart_settings->scroll_speed) > 1e-6)
-    {
-      chart_settings->scroll_speed = app_configs->scroll_speed;
-      chart_reader->low_z_clip     = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-      chart_reader->high_z_clip    = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-    }
-  }
-  if (IsMusicValid(gameplay_audio->music) && app_configs->should_apply_music_volume)
-  {
-    SetMusicVolume(gameplay_audio->music, app_configs->music_volume);
-    app_configs->should_apply_music_volume = false;
-  }
-  if(app_configs->should_recalibrate_camera)
-  {
-    SetWindowSize(GetScreenWidth(), (int)aspect_ratio_get_height((float)GetScreenWidth(), app_configs->screen_ratio));
-    recalibrate_camera(gameplay_camera);
-    app_configs->should_recalibrate_camera = false;
-  }
-  if(app_configs->should_apply_screen_scale)
-  {
-    SetWindowSize(app_configs->screen_width, (int)aspect_ratio_get_height((float)app_configs->screen_width, app_configs->screen_ratio));
-    recalibrate_camera(gameplay_camera);
-    app_configs->should_apply_screen_scale = false;
-  }
-  if(app_configs->should_apply_cap_framerate)
-  {
-    SetTargetFPS(app_configs->framerate);
-    app_configs->should_apply_cap_framerate = false;
-  }
-}
-
-void app_configs_handle_inputs(AppConfigs *app_configs, WindowService *window_service)
+bool app_configs_handle_inputs(AppConfigs *app_configs)
 {
   // Reload config.ini
   if ((IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER)) &&
@@ -110,12 +62,8 @@ void app_configs_handle_inputs(AppConfigs *app_configs, WindowService *window_se
     bool kohra = app_configs->kohra;
     *app_configs = app_configs_init();
     app_configs->kohra = kohra;
-    app_configs->should_apply_music_volume  = true;
-    app_configs->should_apply_cap_framerate = true;
-    app_configs->should_apply_screen_scale  = true;
 
-    window_service_load_configs(window_service, app_configs);
-    release_free_memory();
+    return true;
   }
 
   // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
@@ -124,6 +72,8 @@ void app_configs_handle_inputs(AppConfigs *app_configs, WindowService *window_se
       IsKeyPressed(KEY_K))
     app_configs->kohra = !app_configs->kohra;
   // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
+
+  return false;
 }
 
 void app_configs_write_to_file(AppConfigs *app_configs)

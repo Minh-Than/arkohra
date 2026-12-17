@@ -4,7 +4,6 @@
 #include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/gameplay_events.h"
 #include "data/selection/raycast_note.h"
-#include "windows/window_inst.h"
 
 struct SelectedNoteHolder {
   void *data;
