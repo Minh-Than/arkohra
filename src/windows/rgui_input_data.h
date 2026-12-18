@@ -62,6 +62,7 @@ RguiSelectInput rgui_selectinput_init(const char* list, int option);
 int rgui_selectinput_dropdown(RguiSelectInput *input, Rectangle rect);
 int rgui_selectinput_toggles(RguiSelectInput *input, Rectangle rect);
 
+// For GuiSliderBar and similar stuffs
 typedef struct {
   float value;
 } RguiRawFloatInput;
