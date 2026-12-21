@@ -222,10 +222,10 @@ void project_panel_draw(WindowInst* window_inst, ProjectPanel *project_panel, bo
   rgui_fileinput_button(&project_panel->bg_video, files_field_rect);
 
   EndScissorMode();
-  GuiWindowFileDialog(&project_panel->audio.state);
-  GuiWindowFileDialog(&project_panel->jacket.state);
-  GuiWindowFileDialog(&project_panel->background.state);
-  GuiWindowFileDialog(&project_panel->bg_video.state);
+  rgui_fileinput_dialog(&project_panel->audio);
+  rgui_fileinput_dialog(&project_panel->jacket);
+  rgui_fileinput_dialog(&project_panel->background);
+  rgui_fileinput_dialog(&project_panel->bg_video);
   BeginScissorMode(project_panel->scroll_rect.x, project_panel->scroll_rect.y, project_panel->scroll_rect.width + 8, project_panel->scroll_rect.height);
 
   EndScissorMode();

@@ -109,29 +109,38 @@ int rgui_fileinput_button(RguiFileInput *input, Rectangle rect)
   int result = GuiButton(rect, input->file[0] != '\0'
                                ? GetFileName(input->file)
                                : GuiIconText(ICON_FILE_OPEN, "Upload a file . . ."));
-  if(!result) return 0;
-
-  input->state.windowActive = true;
-  if(input->state.SelectFilePressed)
-  {
-    bool is_valid = false;
-    if (input->extensions.size == 0) is_valid = true;
-    else
-    {
-      for (int i = 0; i < input->extensions.size; i++)
-      {
-        const char* ext = (char *)list_get(&input->extensions, i);
-        is_valid = IsFileExtension(input->state.fileNameText, ext);
-        if (is_valid) break;
-      }
-    }
-    if(is_valid)
-      text_copy_bounded(input->file, sizeof(input->file),
-                        TextFormat("%s%s%s", input->state.dirPathText, PATH_SEPERATOR, input->state.fileNameText));
-    input->state.SelectFilePressed = false;
-  }
-
+  if(result) input->state.windowActive = true;
   return result;
+}
+
+bool rgui_fileinput_dialog(RguiFileInput *input)
+{
+  GuiWindowFileDialog(&input->state);
+  return rgui_fileinput_post_dialog(input);
+}
+
+bool rgui_fileinput_post_dialog(RguiFileInput *input)
+{
+  if(!input->state.SelectFilePressed) return false;
+
+  bool is_valid = false;
+  if (input->extensions.size == 0) is_valid = true;
+  else
+  {
+    for (int i = 0; i < input->extensions.size; i++)
+    {
+      const char* ext = (char *)list_get(&input->extensions, i);
+      is_valid = IsFileExtension(input->state.fileNameText, ext);
+      if (is_valid) break;
+    }
+  }
+  input->state.SelectFilePressed = false;
+
+  if(is_valid)
+    text_copy_bounded(input->file, sizeof(input->file),
+                      TextFormat("%s%s%s", input->state.dirPathText, PATH_SEPERATOR, input->state.fileNameText));
+
+  return is_valid;
 }
 
 void rgui_fileinput_unload(RguiFileInput *input)

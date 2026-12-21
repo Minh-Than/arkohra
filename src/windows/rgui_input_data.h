@@ -50,6 +50,8 @@ typedef struct {
 
 RguiFileInput rgui_fileinput_init(const char* path);
 int rgui_fileinput_button(RguiFileInput *input, Rectangle rect);
+bool rgui_fileinput_dialog(RguiFileInput *input);
+bool rgui_fileinput_post_dialog(RguiFileInput *input);
 void rgui_fileinput_unload(RguiFileInput *input);
 
 typedef struct {

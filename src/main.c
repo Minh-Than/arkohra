@@ -41,7 +41,6 @@ static void process_imported_project(const char* project_file, AppConfigs *app_c
   if(chart_reader->initialized) chart_reader_unload(chart_reader);
   *chart_reader = chart_reader_parse(chart_settings, audio_clock);
 
-  // TODO: Chart shader: deal with bit when I get to it
   const char *fs_path = TextIsEqual(chart_settings->shader_fs_path, "")
                         ? TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION)
                         : chart_settings->shader_fs_path;
@@ -52,7 +51,6 @@ static void process_imported_project(const char* project_file, AppConfigs *app_c
   *chart_shader   = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION), fs_path);
   *timing_loc     = GetShaderLocation(*chart_shader, "timing");
   *screenSize_loc = GetShaderLocation(*chart_shader, "screenSize");
-  // end of chart shader todo
 
   app_services_apply_chart(app_services, &render_ctx->chart_settings, font_probes);
   release_free_memory();
@@ -80,10 +78,9 @@ int main()
   RenderContext render_ctx = render_context_init(app_configs.scroll_speed);
 
   // TODO: Figure out where to put these elsewhere more sensible:
-  // - [ ] chart shader + uniform locations
-  // - [ ] gameplay render texture
-  // - [x] music thing
-  // - [ ] project file dialog input (drawing + handling)
+  // - chart shader + uniform locations
+  // - gameplay render texture
+  // - project file dialog input ([ ] where appropriate to declare + [x] handling)
   Shader chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, GLSL_VERSION),
                                    TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION));
   int timing_loc     = GetShaderLocation(chart_shader, "timing");
@@ -108,8 +105,7 @@ int main()
     if (IsFileDropped())
     {
       FilePathList dropped_file = LoadDroppedFiles();
-      const char *project_file = dropped_file.paths[0];
-      process_imported_project(project_file, &app_configs, &font_probes,
+      process_imported_project(dropped_file.paths[0], &app_configs, &font_probes,
                                &app_services, &chart_reader, &render_ctx,
                                &chart_shader, &timing_loc, &screenSize_loc);
       UnloadDroppedFiles(dropped_file);
@@ -178,29 +174,10 @@ int main()
     // end the frame and get ready for the next one  (display frame, poll input, etc...)
     EndDrawing();
 
-    if(open_proj_input.state.SelectFilePressed)
-    {
-      bool is_valid = false;
-      if (open_proj_input.extensions.size == 0) is_valid = true;
-      else
-      {
-        for (int i = 0; i < open_proj_input.extensions.size; i++)
-        {
-          const char* ext = (char *)list_get(&open_proj_input.extensions, i);
-          is_valid = IsFileExtension(open_proj_input.state.fileNameText, ext);
-          if (is_valid) break;
-        }
-      }
-      if(is_valid)
-        text_copy_bounded(open_proj_input.file, sizeof(open_proj_input.file),
-                          TextFormat("%s%s%s", open_proj_input.state.dirPathText, PATH_SEPERATOR, open_proj_input.state.fileNameText));
-
-      const char* project_file = open_proj_input.file;
-      process_imported_project(project_file, &app_configs, &font_probes,
+    if(rgui_fileinput_post_dialog(&open_proj_input))
+      process_imported_project(open_proj_input.file, &app_configs, &font_probes,
                                &app_services, &chart_reader, &render_ctx,
                                &chart_shader, &timing_loc, &screenSize_loc);
-      open_proj_input.state.SelectFilePressed = false;
-    }
 
     app_services_commit_configs(&app_services, &app_configs); // Post commiting to config
   }
