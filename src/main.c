@@ -11,6 +11,7 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 #include "data/app_configs/app_configs.h"
 #include "data/app_services/app_services.h"
 #include "gameplay/camera/camera_service.h"
+#include "render/chart_context.h"
 #include "render/texture/texture_service.h"
 #include "render/utils/drawing.h"
 #include "windows/rgui_input_data.h"
@@ -23,27 +24,24 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 
 // TODO: Is there a better way/place for this?
 static void process_imported_project(const char* project_file, AppConfigs *app_configs, CachedFontProbes *font_probes,
-                                     AppServices *app_services, ChartReader *chart_reader, RenderContext *render_ctx,
+                                     AppServices *app_services, ChartContext *chart_ctx,
                                      Shader *chart_shader, int *timing_loc, int *screenSize_loc)
 {
   if (!TextIsEqual(GetFileName(project_file), "project.json")) return;
 
-  ChartSettings *chart_settings = &render_ctx->chart_settings;
-  AudioClock *audio_clock       = &render_ctx->audio_clock;
-
-  audio_clock_pause(audio_clock);
-  if (!chart_settings_load_from_project(chart_settings, app_configs->scroll_speed, project_file)) return;
+  audio_clock_pause(&chart_ctx->audio_clock);
+  if (!chart_settings_load_from_project(&chart_ctx->chart_settings, app_configs->scroll_speed, project_file)) return;
 
   selection_service_unload(&app_services->selection_service);
-  audio_clock_unload(audio_clock);
-  audio_clock_load(audio_clock, app_configs->music_volume, chart_settings->audio_path);
+  audio_clock_unload(&chart_ctx->audio_clock);
+  audio_clock_load(&chart_ctx->audio_clock, app_configs->music_volume, chart_ctx->chart_settings.audio_path);
 
-  if(chart_reader->initialized) chart_reader_unload(chart_reader);
-  *chart_reader = chart_reader_parse(chart_settings, audio_clock);
+  if(chart_ctx->initialized) chart_context_clear(chart_ctx);
+  chart_reader_parse(chart_ctx);
 
-  const char *fs_path = TextIsEqual(chart_settings->shader_fs_path, "")
+  const char *fs_path = TextIsEqual(chart_ctx->chart_settings.shader_fs_path, "")
                         ? TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION)
-                        : chart_settings->shader_fs_path;
+                        : chart_ctx->chart_settings.shader_fs_path;
   if (!(IsPathFile(fs_path) && IsFileExtension(fs_path, ".fs")))
     fs_path = TextFormat(DEFAULT_CHART_SHADER_FS, GLSL_VERSION);
 
@@ -52,7 +50,7 @@ static void process_imported_project(const char* project_file, AppConfigs *app_c
   *timing_loc     = GetShaderLocation(*chart_shader, "timing");
   *screenSize_loc = GetShaderLocation(*chart_shader, "screenSize");
 
-  app_services_apply_chart(app_services, &render_ctx->chart_settings, font_probes);
+  app_services_apply_chart(app_services, &chart_ctx->chart_settings, font_probes);
   release_free_memory();
 }
 
@@ -70,12 +68,9 @@ int main()
 
   AppServices app_services = app_services_init(GLSL_VERSION, &font_probes);
   app_services_load_configs(&app_services, &app_configs);
+  ChartContext chart_ctx = chart_context_init(app_configs.scroll_speed);
 
   TextureGroup texture_group = textures_init(); // For now contains kohra
-
-  // TODO: ChartReader + RenderContext contents are too random and not-belonging on either of them
-  ChartReader chart_reader = { 0 };
-  RenderContext render_ctx = render_context_init(app_configs.scroll_speed);
 
   // TODO: Figure out where to put these elsewhere more sensible:
   // - chart shader + uniform locations
@@ -106,7 +101,7 @@ int main()
     {
       FilePathList dropped_file = LoadDroppedFiles();
       process_imported_project(dropped_file.paths[0], &app_configs, &font_probes,
-                               &app_services, &chart_reader, &render_ctx,
+                               &app_services, &chart_ctx,
                                &chart_shader, &timing_loc, &screenSize_loc);
       UnloadDroppedFiles(dropped_file);
     }
@@ -117,15 +112,15 @@ int main()
       app_services_load_configs(&app_services, &app_configs);
       release_free_memory();
     }
-    app_services_apply_configs(&app_services, &app_configs, &render_ctx, &chart_reader);
+    app_services_apply_configs(&app_services, &app_configs, &chart_ctx);
     window_service_handle_inputs(&app_services.window_service);
-    if (chart_reader.initialized &&
+    if (chart_ctx.initialized &&
         !window_inst_bounded_visible_cursor(&app_services.window_service.project_setting))
       selection_service_handle_inputs(&app_services.selection_service);
-    track_service_update_scroll_offset(&app_services.track_service, &render_ctx, &chart_reader);
+    track_service_update_scroll_offset(&app_services.track_service, &chart_ctx);
     window_service_window_check_oob(&app_services.window_service);
-    audio_clock_handle_inputs(&render_ctx.audio_clock);
-    camera_handle_main_window_resize(&render_ctx.camera, app_configs.screen_ratio);
+    audio_clock_handle_inputs(&chart_ctx.audio_clock);
+    camera_handle_main_window_resize(&chart_ctx.camera, app_configs.screen_ratio);
 
     if (target.texture.width != GetRenderWidth() || target.texture.height != GetRenderHeight())
     {
@@ -143,13 +138,13 @@ int main()
       rlLoadIdentity();
       ClearBackground(WHITE);
 
-      app_services_render_gameplay_scene(&app_services, &render_ctx, &chart_reader);
+      app_services_render_gameplay_scene(&app_services, &chart_ctx);
     EndTextureMode();
 
     BeginDrawing();
       ClearBackground(WHITE);
 
-      float timing = (audio_clock_get_time_ms(&render_ctx.audio_clock) - render_ctx.chart_settings.audio_offset);
+      float timing = (audio_clock_get_time_ms(&chart_ctx.audio_clock) - chart_ctx.chart_settings.audio_offset);
       float screen_size[2] = {(float)GetRenderWidth(), (float)GetRenderHeight()};
       SetShaderValue(chart_shader, timing_loc, &timing, SHADER_UNIFORM_FLOAT);
       SetShaderValue(chart_shader, screenSize_loc, &screen_size, SHADER_UNIFORM_VEC2);
@@ -161,14 +156,14 @@ int main()
                        Vector2Zero(), 0.0f, WHITE);
       EndShaderMode();
 
-      if(!chart_reader.initialized) draw_starting_panel();
-      app_services_render_windows(&app_services, &chart_reader, &font_probes);
+      if(!chart_ctx.initialized) draw_starting_panel();
+      app_services_render_windows(&app_services, &chart_ctx, &font_probes);
       if (app_configs.show_framerate) draw_framerate_thingy();
 
       GuiWindowFileDialog(&open_proj_input.state);
 
       // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
-      if (app_configs.kohra) draw_kohra(&kohrotation, app_configs.kohra_speed, app_configs.kohra_scale, render_ctx.camera, texture_group.kohra);
+      if (app_configs.kohra) draw_kohra(&kohrotation, app_configs.kohra_speed, app_configs.kohra_scale, chart_ctx.camera, texture_group.kohra);
       // KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA KOHRA
 
     // end the frame and get ready for the next one  (display frame, poll input, etc...)
@@ -176,7 +171,7 @@ int main()
 
     if(rgui_fileinput_post_dialog(&open_proj_input))
       process_imported_project(open_proj_input.file, &app_configs, &font_probes,
-                               &app_services, &chart_reader, &render_ctx,
+                               &app_services, &chart_ctx,
                                &chart_shader, &timing_loc, &screenSize_loc);
 
     app_services_commit_configs(&app_services, &app_configs); // Post commiting to config
@@ -184,8 +179,7 @@ int main()
 
   // Unload stuffs
   rgui_fileinput_unload(&open_proj_input);
-  audio_clock_unload(&render_ctx.audio_clock); CloseAudioDevice();
-  chart_reader_unload(&chart_reader);
+  chart_context_unload(&chart_ctx); CloseAudioDevice();
   app_services_unload(&app_services);
   textures_unload(&texture_group);
   cached_font_probes_unload(&font_probes);

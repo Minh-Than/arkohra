@@ -7,7 +7,7 @@
 #include "data/custom_types/dynamic_list.h"
 #include "data/fonts/fonts_service.h"
 #include "raylib.h"
-#include "render/render_service.h"
+#include "render/chart_context.h"
 
 typedef struct {
   Shader sdf_shader;
@@ -20,7 +20,7 @@ typedef struct {
 } HudService;
 
 HudService hud_service_init(int glsl, CachedFontProbes *font_probes);
-void hud_service_render(HudService *hud_service, RenderContext *render_ctx);
+void hud_service_render(HudService *hud_service, ChartContext *chart_ctx);
 void hud_service_load_configs(HudService *hud_service, const AppConfigs *app_configs);
 void hud_service_apply_chart(HudService *hud_service, ChartSettings *chart_settings, CachedFontProbes *font_probes);
 void hud_service_unload(HudService *hud_service);

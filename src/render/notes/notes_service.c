@@ -95,14 +95,14 @@ static void process_collision(Ray ray, List *raycast_results, void *note, RawEve
   list_push(raycast_results, &raycast_note);
 }
 
-void notes_service_render(NotesService *notes_service, RenderContext *render_ctx, ChartReader *chart_reader, List *raycast_results)
+void notes_service_render(NotesService *notes_service, ChartContext *chart_ctx, List *raycast_results)
 {
-  if (!chart_reader->initialized) return;
+  if (!chart_ctx->initialized) return;
 
-  ChartSettings *chart_settings = &render_ctx->chart_settings;
-  AudioClock *audio_clock       = &render_ctx->audio_clock;
-  List *timing_groups           = &chart_reader->timing_groups;
-  NoteRenderLists *render_lists = &chart_reader->render_lists;
+  ChartSettings *chart_settings = &chart_ctx->chart_settings;
+  AudioClock *audio_clock       = &chart_ctx->audio_clock;
+  List *timing_groups           = &chart_ctx->timing_groups;
+  NoteRenderLists *render_lists = &chart_ctx->render_lists;
 
   float current_ms   = audio_clock_get_time_ms(audio_clock) - chart_settings->audio_offset;
   float base_bpm     = chart_settings->base_bpm;
@@ -115,7 +115,7 @@ void notes_service_render(NotesService *notes_service, RenderContext *render_ctx
   float  groupalpha_fade[timing_groups->size];
   render_lists_process(render_lists, timing_groups, chart_settings,
                        current_ms, curr_fps, curr_bpms, hidegroup_actives, groupalpha_fade,
-                       chart_reader->low_z_clip, chart_reader->high_z_clip);
+                       chart_ctx->low_z_clip, chart_ctx->high_z_clip);
   List *beatline_list    = &render_lists->beatline_render_list;
   List *hold_list        = &render_lists->hold_render_list;
   List *tap_list         = &render_lists->tap_render_list;
@@ -123,7 +123,7 @@ void notes_service_render(NotesService *notes_service, RenderContext *render_ctx
   List *arccap_list      = &render_lists->arccap_render_list;
   List *arctap_list      = &render_lists->arctap_render_list;
 
-  Camera3D final_camera = get_enwidened_camera(render_ctx->camera, &render_lists->enwidencamera_channel, current_ms);
+  Camera3D final_camera = get_enwidened_camera(chart_ctx->camera, &render_lists->enwidencamera_channel, current_ms);
   Ray rayclust = GetScreenToWorldRay(GetMousePosition(), final_camera);
   list_clear(raycast_results);
 

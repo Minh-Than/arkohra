@@ -1,11 +1,9 @@
 #ifndef TRACK_SERVICE_H
 #define TRACK_SERVICE_H
 
-#include "gameplay/chart_reader.h"
 #include "raylib.h"
 #include "render/mesh_renderable.h"
-#include "render/note_render_lists.h"
-#include "render/render_service.h"
+#include "render/chart_context.h"
 
 typedef struct {
   Texture2D background_tex, track_tex, lane_div_tex, critical_line_tex, sky_input_line_tex, sky_label_tex, single_line_tex, extra_lane_tex;
@@ -22,9 +20,9 @@ typedef struct {
 } TrackService;
 
 TrackService track_service_init(int glsl);
-void track_service_update_scroll_offset(TrackService *track_service, RenderContext *render_ctx, ChartReader *chart_reader);
-void track_service_render_base_track(TrackService *track_service, RenderContext *render_ctx, NoteRenderLists *note_render_lists);
-void track_service_render_sky_input(TrackService *track_service, RenderContext *render_ctx, NoteRenderLists *note_render_lists);
+void track_service_update_scroll_offset(TrackService *track_service, ChartContext *chart_ctx);
+void track_service_render_base_track(TrackService *track_service, ChartContext *chart_ctx);
+void track_service_render_sky_input(TrackService *track_service, ChartContext *chart_ctx);
 void track_service_apply_chart(TrackService *track_service, ChartSettings *chart_settings);
 void track_service_unload(TrackService *track_service);
 

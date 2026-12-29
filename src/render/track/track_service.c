@@ -221,46 +221,46 @@ TrackService track_service_init(int glsl)
   return service;
 }
 
-void track_service_update_scroll_offset(TrackService *track_service, RenderContext *render_ctx, ChartReader *chart_reader)
+void track_service_update_scroll_offset(TrackService *track_service, ChartContext *chart_ctx)
 {
   static float scroll_offset = 0.0f;
-  if (!chart_reader->initialized) return;
-  if (!render_ctx->audio_clock.is_playing) return;
+  if (!chart_ctx->initialized) return;
+  if (!chart_ctx->audio_clock.is_playing) return;
 
-  List *timing_groups = &chart_reader->timing_groups;
+  List *timing_groups = &chart_ctx->timing_groups;
   if (!timing_groups) return;
 
   ChartTimingGroup *tg = (ChartTimingGroup *)list_get(timing_groups, 0);
   if (!tg) return;
   
-  float current_ms = audio_clock_get_time_ms(&render_ctx->audio_clock) - render_ctx->chart_settings.audio_offset;
+  float current_ms = audio_clock_get_time_ms(&chart_ctx->audio_clock) - chart_ctx->chart_settings.audio_offset;
   TimingEvent *curr_event = get_event_at(&tg->timing_events, current_ms);
 
-  float curr_bpm = curr_event != NULL ? curr_event->bpm : render_ctx->chart_settings.base_bpm;
-  float scroll_constant = curr_bpm / render_ctx->chart_settings.base_bpm;
-  scroll_offset += GetFrameTime() * render_ctx->chart_settings.scroll_speed * scroll_constant;
+  float curr_bpm = curr_event != NULL ? curr_event->bpm : chart_ctx->chart_settings.base_bpm;
+  float scroll_constant = curr_bpm / chart_ctx->chart_settings.base_bpm;
+  scroll_offset += GetFrameTime() * chart_ctx->chart_settings.scroll_speed * scroll_constant;
 
   SetShaderValue(track_service->track_shader      , track_service->track_scrollOffset_loc      , &scroll_offset, SHADER_UNIFORM_FLOAT);
 
-  if (render_ctx->chart_settings.sl_type == SL_NONE) return;
+  if (chart_ctx->chart_settings.sl_type == SL_NONE) return;
   SetShaderValue(track_service->single_line_shader, track_service->single_line_scrollOffset_loc, &scroll_offset, SHADER_UNIFORM_FLOAT);
 }
 
-void track_service_render_base_track(TrackService *track_service, RenderContext *render_ctx, NoteRenderLists *note_render_lists)
+void track_service_render_base_track(TrackService *track_service, ChartContext *chart_ctx)
 {
-  ValueChannel *enwidencamera_channel = &note_render_lists->enwidencamera_channel;
-  ValueChannel *enwidenlanes_channel = &note_render_lists->enwidenlanes_channel;
+  ValueChannel *enwidencamera_channel = &chart_ctx->render_lists.enwidencamera_channel;
+  ValueChannel *enwidenlanes_channel = &chart_ctx->render_lists.enwidenlanes_channel;
 
   // Background
   float bg_scale = (float)GetScreenWidth() / (float)track_service->background_tex.width;
   DrawTextureEx(track_service->background_tex, (Vector2){0.0f, Lerp(-180.0f, 0.0f, get_aspect_ratio_adjustment()) * bg_scale}, 0.0f, bg_scale, WHITE);
 
-  float current_ms = audio_clock_get_time_ms(&render_ctx->audio_clock) - render_ctx->chart_settings.audio_offset;
+  float current_ms = audio_clock_get_time_ms(&chart_ctx->audio_clock) - chart_ctx->chart_settings.audio_offset;
   float interpolation = value_channel_interpolate(enwidencamera_channel, current_ms);
   float singleDeltaX = 5;
 
   // Track-related
-  Camera3D final_camera = get_enwidened_camera(render_ctx->camera, enwidencamera_channel, current_ms);
+  Camera3D final_camera = get_enwidened_camera(chart_ctx->camera, enwidencamera_channel, current_ms);
   BeginMode3D(final_camera);
     rlPushMatrix();
       rlScalef(FUCKASS_SCALE, 1.0f, 1.0f);
@@ -298,7 +298,7 @@ void track_service_render_base_track(TrackService *track_service, RenderContext 
       rlEnableDepthTest();
     rlPopMatrix();
 
-    if (render_ctx->chart_settings.sl_type != SL_NONE)
+    if (chart_ctx->chart_settings.sl_type != SL_NONE)
     {
       BeginBlendMode(BLEND_ALPHA);
         rlDisableBackfaceCulling();
@@ -318,14 +318,14 @@ void track_service_render_base_track(TrackService *track_service, RenderContext 
   EndMode3D();
 }
 
-void track_service_render_sky_input(TrackService *track_service, RenderContext *render_ctx, NoteRenderLists *note_render_lists)
+void track_service_render_sky_input(TrackService *track_service, ChartContext *chart_ctx)
 {
-  ValueChannel *enwidencamera_channel = &note_render_lists->enwidencamera_channel;
-  float current_ms = audio_clock_get_time_ms(&render_ctx->audio_clock) - render_ctx->chart_settings.audio_offset;
+  ValueChannel *enwidencamera_channel = &chart_ctx->render_lists.enwidencamera_channel;
+  float current_ms = audio_clock_get_time_ms(&chart_ctx->audio_clock) - chart_ctx->chart_settings.audio_offset;
   float interpolation = value_channel_interpolate(enwidencamera_channel, current_ms);
 
   // Sky input line - label
-  Camera3D final_camera = get_enwidened_camera(render_ctx->camera, enwidencamera_channel, current_ms);
+  Camera3D final_camera = get_enwidened_camera(chart_ctx->camera, enwidencamera_channel, current_ms);
   BeginMode3D(final_camera);
     rlDisableDepthTest();
     rlPushMatrix();

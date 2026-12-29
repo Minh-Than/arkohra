@@ -1,20 +1,36 @@
-#include <math.h>
-#include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
-#include "color_services.h"
+#include <stdio.h>
+#include <math.h>
 #include "constants.h"
-#include "raylib.h"
-#include "rlgl.h"
-#include "chart_reader.h"
-#include "data/custom_types/dynamic_list.h"
-#include "data/custom_types/custom_types.h"
+#include "chart_context.h"
+#include "color_services.h"
 #include "data/chart_timing_groups/chart_timing_group.h"
-#include "data/gameplay_events/scenecontrol/scenecontrols.h"
-#include "data/keyframe/value_channel.h"
+#include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/gameplay_events.h"
+#include "data/gameplay_events/scenecontrol/scenecontrols.h"
 #include "gameplay/arc_formula.h"
+#include "gameplay/camera/camera_service.h"
 #include "render/note_render_lists.h"
+
+ChartContext chart_context_init(float scroll_speed)
+{
+  ChartContext chart_ctx = {
+    .render_lists   = (NoteRenderLists){ 0 },
+    .camera         = camera_init_playfield(),
+    .chart_settings = chart_settings_init(scroll_speed),
+    .audio_clock    = { 0 },
+    .initialized    = false,
+    .tap_counter    = 0,
+    .hold_counter   = 0,
+    .arc_counter    = 0,
+    .arctap_counter = 0,
+  };
+
+  list_init(&chart_ctx.timing_groups, sizeof(ChartTimingGroup));
+  render_lists_init(&chart_ctx.render_lists);
+
+  return chart_ctx;
+}
 
 static bool parse_aff_header(char *line, ChartSettings *chart_settings)
 {
@@ -34,18 +50,18 @@ static bool parse_aff_header(char *line, ChartSettings *chart_settings)
   return end_of_header;
 }
 
-static void parse_aff_lines(char *line, ChartReader *chart_reader, int *tg_count, int *current_tg)
+static void parse_aff_lines(char *line, ChartContext *chart_ctx, int *tg_count, int *current_tg)
 {
-  ChartTimingGroup *tg = (ChartTimingGroup *)list_get(&chart_reader->timing_groups, *current_tg);
+  ChartTimingGroup *tg = (ChartTimingGroup *)list_get(&chart_ctx->timing_groups, *current_tg);
   RawEventType type = determine_type(line);
   switch (type)
   {
-    case TIMING_GROUP: timing_group_parse_aff(&chart_reader->timing_groups, line, tg_count, current_tg); break;
-    case TIMING_EVENT: timing_event_parse_aff(&tg->timing_events, line, current_tg);                     break;
-    case TAP:          tap_parse_aff(&tg->taps, line, current_tg);                                       break;
-    case HOLD:         hold_parse_aff(&tg->holds, line, current_tg);                                     break;
-    case ARC:          arc_parse_aff(&tg->arcs, &tg->arctaps, line, current_tg, &chart_reader->arc_counter);break;
-    case SCENECONTROL: scenecontrol_parse_aff(tg, line);                                                 break;
+    case TIMING_GROUP: timing_group_parse_aff(&chart_ctx->timing_groups, line, tg_count, current_tg);     break;
+    case TIMING_EVENT: timing_event_parse_aff(&tg->timing_events, line, current_tg);                      break;
+    case TAP:          tap_parse_aff(&tg->taps, line, current_tg);                                        break;
+    case HOLD:         hold_parse_aff(&tg->holds, line, current_tg);                                      break;
+    case ARC:          arc_parse_aff(&tg->arcs, &tg->arctaps, line, current_tg, &chart_ctx->arc_counter); break;
+    case SCENECONTROL: scenecontrol_parse_aff(tg, line);                                                  break;
     default: break;
   }
 }
@@ -111,11 +127,11 @@ static void post_process_arg_segments(ChartSettings *chart_settings, ChartTiming
   }
 }
 
-static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_clock, ChartReader *chart_reader)
+static void parse_post_process(ChartContext *chart_ctx)
 {
-  for(int i = 0; i < chart_reader->timing_groups.size; i++)
+  for(int i = 0; i < chart_ctx->timing_groups.size; i++)
   {
-    ChartTimingGroup *tg = (ChartTimingGroup *)list_get(&chart_reader->timing_groups, i);
+    ChartTimingGroup *tg = (ChartTimingGroup *)list_get(&chart_ctx->timing_groups, i);
     list_sort_by(&tg->timing_events, timing_event_compare_timing_asc);
     recalculate_floor_position(tg);
     list_shrink(&tg->timing_events);
@@ -132,7 +148,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     // Beatlines
     if (tg->value == 0)
     {
-      tg->beatlines = beatline_generate(tg, audio_clock->total_audio_length, chart_settings->audio_offset,
+      tg->beatlines = beatline_generate(tg, chart_ctx->audio_clock.total_audio_length, chart_ctx->chart_settings.audio_offset,
                                         color_from_rgba(BEATLINE_CL), BEATLINE_THICKNESS);
       list_sort_by(&tg->beatlines, beatline_compare_fp_asc);
       list_shrink(&tg->beatlines);
@@ -165,7 +181,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
           connected_arc->prev_arc = arc;
         }
       }
-      post_process_arg_segments(chart_settings, tg, arc);
+      post_process_arg_segments(&chart_ctx->chart_settings, tg, arc);
     };
     list_sort_by(&tg->arc_segments, arc_segment_render_compare_start_fp_asc);
     list_shrink(&tg->arc_segments);
@@ -175,7 +191,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     for (int j = 0; j < tg->arctaps.size; j++)
     {
       ArcTap *arctap = (ArcTap *)list_get(&tg->arctaps, j);
-      arctap->id     = chart_reader->arctap_counter++;
+      arctap->id     = chart_ctx->arctap_counter++;
       arctap->fp     = get_floor_position(&tg->timing_events, arctap->timing);
     }
     list_sort_by(&tg->arctaps, arctap_compare_fp_asc);
@@ -185,7 +201,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     for (int j = 0; j < tg->holds.size; j++)
     {
       Hold *hold     = (Hold *)list_get(&tg->holds, j);
-      hold->id       = chart_reader->hold_counter++;
+      hold->id       = chart_ctx->hold_counter++;
       hold->start_fp = get_floor_position(&tg->timing_events, hold->start_timing);
       hold->end_fp   = get_floor_position(&tg->timing_events, hold->end_timing);
     }
@@ -197,7 +213,7 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     for (int j = 0; j < tg->taps.size; j++)
     {
       Tap *tap = (Tap *)list_get(&tg->taps, j);
-      tap->id  = chart_reader->tap_counter++;
+      tap->id  = chart_ctx->tap_counter++;
       tap->fp  = get_floor_position(&tg->timing_events, tap->timing);
 
       for (int k = 0; k < tg->arctaps.size; k++)
@@ -220,26 +236,24 @@ static void parse_post_process(ChartSettings *chart_settings, AudioClock *audio_
     list_sort_by(&tg->taps, tap_compare_fp_asc);
     list_shrink(&tg->taps);
   }
-  list_shrink(&chart_reader->timing_groups);
+  list_shrink(&chart_ctx->timing_groups);
 }
 
-ChartReader chart_reader_parse(ChartSettings *chart_settings, AudioClock *audio_clock)
+void chart_reader_parse(ChartContext *chart_ctx)
 {
-  ChartReader chart_reader = { 0 };
-
-  char *aff_data = LoadFileText(chart_settings->chart_path);
-  if (aff_data == NULL) return chart_reader;
+  char *aff_data = LoadFileText(chart_ctx->chart_settings.chart_path);
+  if (aff_data == NULL) return;
 
   List tgs; list_init(&tgs, sizeof(ChartTimingGroup));
   ChartTimingGroup init_tg = timing_group_init();
   list_push(&tgs, &init_tg);
-  chart_reader.timing_groups = tgs;
+  chart_ctx->timing_groups = tgs;
 
-  chart_reader.render_lists = (NoteRenderLists){ 0 };
-  render_lists_init(&chart_reader.render_lists);
+  chart_ctx->render_lists = (NoteRenderLists){ 0 };
+  render_lists_init(&chart_ctx->render_lists);
 
-  chart_reader.low_z_clip  = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-  chart_reader.high_z_clip = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
+  chart_ctx->low_z_clip  = z_to_floor_position(   9.0, chart_ctx->chart_settings.base_bpm, chart_ctx->chart_settings.scroll_speed);
+  chart_ctx->high_z_clip = z_to_floor_position(-100.0, chart_ctx->chart_settings.base_bpm, chart_ctx->chart_settings.scroll_speed);
 
   bool is_header = true;
   int tg_count   = 1;
@@ -262,38 +276,37 @@ ChartReader chart_reader_parse(ChartSettings *chart_settings, AudioClock *audio_
 
     if (is_header)
     {
-      if (parse_aff_header(line, chart_settings)) is_header = false;
+      if (parse_aff_header(line, &chart_ctx->chart_settings)) is_header = false;
       continue;
     }
 
     if(strcmp(line, "};") == 0) { current_tg = 0; continue; }
 
-    parse_aff_lines(line, &chart_reader, &tg_count, &current_tg);
+    parse_aff_lines(line, chart_ctx, &tg_count, &current_tg);
   }
 
   UnloadFileText(aff_data);
 
-  parse_post_process(chart_settings, audio_clock, &chart_reader);
-  chart_reader.initialized = true;
+  parse_post_process(chart_ctx);
+  chart_ctx->initialized = true;
   // chart_reader_print(&chart_reader);
-  return chart_reader;
 }
 
-void chart_reader_print(ChartReader *chart_reader)
+void chart_context_clear(ChartContext *chart_ctx)
 {
-  for (int i = 0; i < chart_reader->timing_groups.size; i++)
-    timing_group_info_print((ChartTimingGroup *)list_get(&chart_reader->timing_groups, i));
+  chart_ctx->initialized = false;
+  chart_ctx->tap_counter = 0;
+  chart_ctx->hold_counter = 0;
+  chart_ctx->arc_counter = 0;
+  chart_ctx->arctap_counter = 0;
+  render_lists_unload(&chart_ctx->render_lists);
+  for (int i = 0; i < chart_ctx->timing_groups.size; i++)
+    timing_group_unload((ChartTimingGroup *)list_get(&chart_ctx->timing_groups, i));
+  list_free(&chart_ctx->timing_groups);
 }
 
-void chart_reader_unload(ChartReader *chart_reader)
+void chart_context_unload(ChartContext *chart_ctx)
 {
-  chart_reader->initialized = false;
-  chart_reader->tap_counter = 0;
-  chart_reader->hold_counter = 0;
-  chart_reader->arc_counter = 0;
-  chart_reader->arctap_counter = 0;
-  render_lists_unload(&chart_reader->render_lists);
-  for (int i = 0; i < chart_reader->timing_groups.size; i++)
-    timing_group_unload((ChartTimingGroup *)list_get(&chart_reader->timing_groups, i));
-  list_free(&chart_reader->timing_groups);
+  audio_clock_unload(&chart_ctx->audio_clock);
+  chart_context_clear(chart_ctx);
 }

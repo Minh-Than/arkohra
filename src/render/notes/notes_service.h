@@ -4,9 +4,8 @@
 #include "data/app_configs/app_configs.h"
 #include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/arc_shader.h"
-#include "gameplay/chart_reader.h"
 #include "render/mesh_renderable.h"
-#include "render/render_service.h"
+#include "render/chart_context.h"
 #include "render/texture/skin_side.h"
 
 typedef struct {
@@ -19,7 +18,7 @@ typedef struct {
 }NotesService;
 
 NotesService notes_service_init(int glsl);
-void notes_service_render(NotesService *notes_service, RenderContext *render_ctx, ChartReader *chart_reader, List *raycast_results);
+void notes_service_render(NotesService *notes_service, ChartContext *chart_ctx, List *raycast_results);
 void notes_service_load_configs(NotesService *notes_service, const AppConfigs *app_configs);
 void notes_service_apply_chart(NotesService *notes_service, ChartSettings *chart_settings);
 void notes_service_unload(NotesService *notes_service);

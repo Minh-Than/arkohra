@@ -44,10 +44,10 @@ HudService hud_service_init(int glsl, CachedFontProbes *font_probes)
   return service;
 }
 
-void hud_service_render(HudService *hud_service, RenderContext *render_ctx)
+void hud_service_render(HudService *hud_service, ChartContext *chart_ctx)
 {
-  ChartSettings *chart_settings = &render_ctx->chart_settings;
-  AudioClock *audio_clock = &render_ctx->audio_clock;
+  ChartSettings *chart_settings = &chart_ctx->chart_settings;
+  AudioClock *audio_clock = &chart_ctx->audio_clock;
 
   float width_ratio         = (float)GetScreenWidth()  / BASE_APP_WINDOW_WIDTH;
   float height_ratio        = (float)GetScreenHeight() / aspect_ratio_get_height(BASE_APP_WINDOW_WIDTH, hud_service->playfield_ratio);
@@ -60,7 +60,7 @@ void hud_service_render(HudService *hud_service, RenderContext *render_ctx)
   float audio_ratio = 0.0f;
   if (fabsf(denominator) > 1e-6)
   {
-    audio_ratio = (audio_clock_get_time_ms(&render_ctx->audio_clock) - (float)chart_settings->audio_offset) / denominator;
+    audio_ratio = (audio_clock_get_time_ms(&chart_ctx->audio_clock) - (float)chart_settings->audio_offset) / denominator;
     audio_ratio = Clamp(audio_ratio, 0.0f, 1.0f);
   }
 
@@ -94,7 +94,7 @@ void hud_service_render(HudService *hud_service, RenderContext *render_ctx)
                                                                            -hud_service->progress_glow.height * 0.5f,
                                                                             hud_service->progress_glow.width,
                                                                             hud_service->progress_glow.height});
-        if (IsMusicValid(render_ctx->audio_clock.music))
+        if (IsMusicValid(chart_ctx->audio_clock.music))
         {
           if (is_glow_in_contact) glow_enlarge = 0.5f;
           if(!progress_glow_clicked && is_glow_in_contact && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))

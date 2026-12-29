@@ -25,37 +25,37 @@ void app_services_load_configs(AppServices *app_services, const AppConfigs *app_
   window_service_load_configs(&app_services->window_service, app_configs);
 }
 
-void app_services_apply_configs(AppServices *app_services, AppConfigs *app_configs, RenderContext *render_ctx, ChartReader *chart_reader)
+void app_services_apply_configs(AppServices *app_services, AppConfigs *app_configs, ChartContext *chart_ctx)
 {
   if(app_configs->colorblind != app_services->notes_service.colorblind)
     app_services->notes_service.colorblind = app_configs->colorblind;
   if (app_configs->screen_ratio != app_services->hud_service.playfield_ratio)
     app_services->hud_service.playfield_ratio = app_configs->screen_ratio;
-  if(chart_reader->initialized)
+  if(chart_ctx->initialized)
   {
-    ChartSettings *chart_settings = &render_ctx->chart_settings;
+    ChartSettings *chart_settings = &chart_ctx->chart_settings;
     if(fabsf(app_configs->scroll_speed - chart_settings->scroll_speed) > 1e-6)
     {
       chart_settings->scroll_speed = app_configs->scroll_speed;
-      chart_reader->low_z_clip     = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
-      chart_reader->high_z_clip    = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
+      chart_ctx->low_z_clip     = z_to_floor_position(   9.0, chart_settings->base_bpm, chart_settings->scroll_speed);
+      chart_ctx->high_z_clip    = z_to_floor_position(-100.0, chart_settings->base_bpm, chart_settings->scroll_speed);
     }
   }
-  if (IsMusicValid(render_ctx->audio_clock.music) && app_configs->should_apply_music_volume)
+  if (IsMusicValid(chart_ctx->audio_clock.music) && app_configs->should_apply_music_volume)
   {
-    SetMusicVolume(render_ctx->audio_clock.music, app_configs->music_volume);
+    SetMusicVolume(chart_ctx->audio_clock.music, app_configs->music_volume);
     app_configs->should_apply_music_volume = false;
   }
   if(app_configs->should_recalibrate_camera)
   {
     SetWindowSize(GetScreenWidth(), (int)aspect_ratio_get_height((float)GetScreenWidth(), app_configs->screen_ratio));
-    recalibrate_camera(&render_ctx->camera);
+    recalibrate_camera(&chart_ctx->camera);
     app_configs->should_recalibrate_camera = false;
   }
   if(app_configs->should_apply_screen_scale)
   {
     SetWindowSize(app_configs->screen_width, (int)aspect_ratio_get_height((float)app_configs->screen_width, app_configs->screen_ratio));
-    recalibrate_camera(&render_ctx->camera);
+    recalibrate_camera(&chart_ctx->camera);
     app_configs->should_apply_screen_scale = false;
   }
   if(app_configs->should_apply_cap_framerate)
@@ -82,21 +82,21 @@ void app_services_apply_chart(AppServices *app_services, ChartSettings *chart_se
 
 // Gameplay scene in order (bottom -> top): Base track -> Notes -> Sky Input/Label -> HUD
 // NOTE: This is running under a render texture
-void app_services_render_gameplay_scene(AppServices *app_services, RenderContext *render_ctx, ChartReader *chart_reader)
+void app_services_render_gameplay_scene(AppServices *app_services, ChartContext *chart_ctx)
 {
-  track_service_render_base_track(&app_services->track_service, render_ctx, &chart_reader->render_lists);
-  notes_service_render(&app_services->notes_service, render_ctx, chart_reader, &app_services->selection_service.raycast_results);
-  track_service_render_sky_input(&app_services->track_service, render_ctx, &chart_reader->render_lists);
-  hud_service_render(&app_services->hud_service, render_ctx);
+  track_service_render_base_track(&app_services->track_service, chart_ctx);
+  notes_service_render(&app_services->notes_service, chart_ctx, &app_services->selection_service.raycast_results);
+  track_service_render_sky_input(&app_services->track_service, chart_ctx);
+  hud_service_render(&app_services->hud_service, chart_ctx);
 }
 
 // Window in order (bottom -> top): Project setting -> command palette
-void app_services_render_windows(AppServices *app_services, ChartReader *chart_reader, CachedFontProbes *font_probes)
+void app_services_render_windows(AppServices *app_services, ChartContext *chart_ctx, CachedFontProbes *font_probes)
 {
   ProjSettingData *proj_set_data = (ProjSettingData *)app_services->window_service.project_setting.data;
   CmdPltData *cmd_plt_data = (CmdPltData *)app_services->window_service.command_palette.data;
   proj_setting_draw(&app_services->window_service.project_setting, proj_set_data,
-                    &chart_reader->timing_groups, font_probes, chart_reader->initialized);
+                    &chart_ctx->timing_groups, font_probes, chart_ctx->initialized);
   cmd_palette_draw (&app_services->window_service.command_palette, cmd_plt_data);
 }
 
