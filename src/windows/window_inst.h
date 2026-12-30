@@ -13,7 +13,7 @@ typedef enum
 typedef struct
 {
   void *     data;
-  float      x, y, width, height;
+  int        x, y, width, height;
   WindowType type;
   bool       is_visible;
 

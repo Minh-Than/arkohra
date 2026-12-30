@@ -1,6 +1,9 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include "raylib.h"
+#include "raymath.h"
+#include "rlgl.h"
 #include "constants.h"
 #include "chart_context.h"
 #include "color_services.h"
@@ -12,7 +15,7 @@
 #include "gameplay/camera/camera_service.h"
 #include "render/note_render_lists.h"
 
-ChartContext chart_context_init(float scroll_speed)
+ChartContext chart_context_init(int glsl, float scroll_speed)
 {
   ChartContext chart_ctx = {
     .render_lists   = (NoteRenderLists){ 0 },
@@ -26,8 +29,16 @@ ChartContext chart_context_init(float scroll_speed)
     .arctap_counter = 0,
   };
 
+  Shader chart_shader = LoadShader(TextFormat(DEFAULT_CHART_SHADER_VS, glsl),
+                                   TextFormat(DEFAULT_CHART_SHADER_FS, glsl));
+  int timing_loc     = GetShaderLocation(chart_shader, "timing");
+  int screenSize_loc = GetShaderLocation(chart_shader, "screenSize");
+  chart_ctx.chart_shader = (ChartShader){ .shader = chart_shader, .timing_loc = timing_loc, .screenSize_loc = screenSize_loc };
+
   list_init(&chart_ctx.timing_groups, sizeof(ChartTimingGroup));
   render_lists_init(&chart_ctx.render_lists);
+  chart_ctx.gameplay_layer = LoadRenderTexture(GetRenderWidth(), GetRenderHeight());
+  SetTextureFilter(chart_ctx.gameplay_layer.texture, TEXTURE_FILTER_BILINEAR);
 
   return chart_ctx;
 }
@@ -239,7 +250,7 @@ static void parse_post_process(ChartContext *chart_ctx)
   list_shrink(&chart_ctx->timing_groups);
 }
 
-void chart_reader_parse(ChartContext *chart_ctx)
+void chart_context_parse(ChartContext *chart_ctx)
 {
   char *aff_data = LoadFileText(chart_ctx->chart_settings.chart_path);
   if (aff_data == NULL) return;
@@ -292,6 +303,36 @@ void chart_reader_parse(ChartContext *chart_ctx)
   // chart_reader_print(&chart_reader);
 }
 
+void chart_context_update_shader(ChartContext *chart_ctx)
+{
+  if (!chart_ctx->chart_shader.initialized) return;
+  float timing = (audio_clock_get_time_ms(&chart_ctx->audio_clock) - chart_ctx->chart_settings.audio_offset);
+  float screen_size[2] = {(float)GetRenderWidth(), (float)GetRenderHeight()};
+  SetShaderValue(chart_ctx->chart_shader.shader, chart_ctx->chart_shader.timing_loc, &timing, SHADER_UNIFORM_FLOAT);
+  SetShaderValue(chart_ctx->chart_shader.shader, chart_ctx->chart_shader.screenSize_loc, &screen_size, SHADER_UNIFORM_VEC2);
+}
+
+void chart_context_validate_layer(ChartContext *chart_ctx)
+{
+  if (chart_ctx->gameplay_layer.texture.width != GetRenderWidth() || chart_ctx->gameplay_layer.texture.height != GetRenderHeight())
+  {
+    UnloadRenderTexture(chart_ctx->gameplay_layer);
+    chart_ctx->gameplay_layer = LoadRenderTexture(GetRenderWidth(), GetRenderHeight());
+    SetTextureWrap(chart_ctx->gameplay_layer.texture, TEXTURE_WRAP_CLAMP);
+    SetTextureFilter(chart_ctx->gameplay_layer.texture, TEXTURE_FILTER_BILINEAR);
+  }
+}
+
+void chart_context_render_gameplay_layer(ChartContext *chart_ctx)
+{
+  BeginShaderMode(chart_ctx->chart_shader.shader);
+    DrawTexturePro(chart_ctx->gameplay_layer.texture,
+                   (Rectangle){ 0, 0, (float)chart_ctx->gameplay_layer.texture.width, (float)-chart_ctx->gameplay_layer.texture.height },
+                   (Rectangle){ 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() },
+                   Vector2Zero(), 0.0f, WHITE);
+  EndShaderMode();
+}
+
 void chart_context_clear(ChartContext *chart_ctx)
 {
   chart_ctx->initialized = false;
@@ -308,5 +349,6 @@ void chart_context_clear(ChartContext *chart_ctx)
 void chart_context_unload(ChartContext *chart_ctx)
 {
   audio_clock_unload(&chart_ctx->audio_clock);
+  UnloadShader(chart_ctx->chart_shader.shader);
   chart_context_clear(chart_ctx);
 }

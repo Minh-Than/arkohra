@@ -5,9 +5,9 @@
 #include "data/chart_settings/chart_settings.h"
 #include "data/fonts/fonts_service.h"
 #include "data/selection/selection_service.h"
+#include "render/chart_context.h"
 #include "render/hud/hud_services.h"
 #include "render/notes/notes_service.h"
-#include "render/chart_context.h"
 #include "render/track/track_service.h"
 #include "windows/window_services.h"
 

@@ -20,7 +20,12 @@ WindowInst window_inst_init(WindowType type, int x, int y, int width, int height
 
 Rectangle window_inst_get_rect(WindowInst *window_inst)
 {
-  return (Rectangle){window_inst->x, window_inst->y, window_inst->width, window_inst->height};
+  return (Rectangle){
+    (float)window_inst->x,
+    (float)window_inst->y,
+    (float)window_inst->width,
+    (float)window_inst->height
+  };
 }
 
 bool window_inst_bounded_cursor(WindowInst *window_inst)
@@ -75,8 +80,12 @@ void window_inst_toggle(WindowInst *window_inst)
 
 void window_inst_drag_resize(WindowInst *window_inst, int min_width, int min_height)
 {
-  Rectangle rect = (Rectangle){ window_inst->x, window_inst->y,
-                                    window_inst->width, window_inst->height };
+  Rectangle rect = (Rectangle){ 
+    (float)window_inst->x,
+    (float)window_inst->y,
+    (float)window_inst->width,
+    (float)window_inst->height
+  };
   Rectangle handle  = (Rectangle){ rect.x + rect.width  - 10,
                                    rect.y + rect.height - 10,
                                    20, 20 };
@@ -116,9 +125,9 @@ void window_inst_drag_resize(WindowInst *window_inst, int min_width, int min_hei
 void window_inst_oob_reposition(WindowInst *window_inst)
 {
   Rectangle window_app_rect  = { .x = 0.0f, .y = 0.0f,
-                                 .width = GetScreenWidth(), .height = GetScreenHeight() };
-  Rectangle window_inst_rect = { .x = window_inst->x, .y = window_inst->y,
-                                 .width = window_inst->width, .height = window_inst->height };
+                                 .width = (float)GetScreenWidth(), .height = (float)GetScreenHeight() };
+  Rectangle window_inst_rect = { .x = (float)window_inst->x, .y = (float)window_inst->y,
+                                 .width = (float)window_inst->width, .height = (float)window_inst->height };
   if (!CheckCollisionRecs(window_app_rect, window_inst_rect))
   {
     window_inst->x = 0.0f;
