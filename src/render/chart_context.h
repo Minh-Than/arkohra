@@ -1,5 +1,5 @@
-# ifndef RENDER_SERVICE_H
-# define RENDER_SERVICE_H
+# ifndef CHART_CONTEXT_H
+# define CHART_CONTEXT_H
 
 #include "raylib.h"
 #include "data/custom_types/dynamic_list.h"
@@ -39,4 +39,4 @@ void chart_context_render_gameplay_layer(ChartContext *chart_ctx);
 void chart_context_clear(ChartContext *chart_ctx);
 void chart_context_unload(ChartContext *chart_ctx);
 
-#endif // RENDER_SERVICE_H
+#endif // CHART_CONTEXT_H

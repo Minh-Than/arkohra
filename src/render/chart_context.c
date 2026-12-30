@@ -6,6 +6,7 @@
 #include "rlgl.h"
 #include "constants.h"
 #include "chart_context.h"
+#include "chart_context_services.h"
 #include "color_services.h"
 #include "data/chart_timing_groups/chart_timing_group.h"
 #include "data/custom_types/dynamic_list.h"
@@ -321,6 +322,20 @@ void chart_context_validate_layer(ChartContext *chart_ctx)
     SetTextureWrap(chart_ctx->gameplay_layer.texture, TEXTURE_WRAP_CLAMP);
     SetTextureFilter(chart_ctx->gameplay_layer.texture, TEXTURE_FILTER_BILINEAR);
   }
+}
+
+void chart_context_begin_gameplay_layer(ChartContext *chart_ctx, AppServices *app_services)
+{
+  BeginTextureMode(chart_ctx->gameplay_layer);
+    rlMatrixMode(RL_PROJECTION);
+    rlLoadIdentity();
+    rlOrtho(0, GetScreenWidth(), GetScreenHeight(), 0, 0.0f, 1.0f);
+    rlMatrixMode(RL_MODELVIEW);
+    rlLoadIdentity();
+    ClearBackground(WHITE);
+
+    app_services_render_gameplay_scene(app_services, chart_ctx);
+  EndTextureMode();
 }
 
 void chart_context_render_gameplay_layer(ChartContext *chart_ctx)

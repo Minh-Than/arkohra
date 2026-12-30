@@ -4,6 +4,7 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 */
 
 #include "raylib.h"
+#include "render/chart_context_services.h"
 #include "rlgl.h"
 #include "constants.h"
 #include "resource_util.h"
@@ -111,19 +112,9 @@ int main()
     window_service_window_check_oob(&app_services.window_service);
     chart_context_update_shader(&chart_ctx);
     chart_context_validate_layer(&chart_ctx);
+    chart_context_begin_gameplay_layer(&chart_ctx, &app_services); // tied to `chart_context_render_gameplay_layer()`
     audio_clock_handle_inputs(&chart_ctx.audio_clock);
     camera_handle_main_window_resize(&chart_ctx.camera, app_configs.screen_ratio);
-
-    BeginTextureMode(chart_ctx.gameplay_layer);
-      rlMatrixMode(RL_PROJECTION);
-      rlLoadIdentity();
-      rlOrtho(0, GetScreenWidth(), GetScreenHeight(), 0, 0.0f, 1.0f);
-      rlMatrixMode(RL_MODELVIEW);
-      rlLoadIdentity();
-      ClearBackground(WHITE);
-
-      app_services_render_gameplay_scene(&app_services, &chart_ctx);
-    EndTextureMode();
 
     BeginDrawing();
       ClearBackground(WHITE);
