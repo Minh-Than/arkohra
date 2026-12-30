@@ -4,7 +4,6 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 */
 
 #include "raylib.h"
-#include "render/chart_context_services.h"
 #include "rlgl.h"
 #include "constants.h"
 #include "resource_util.h"
@@ -13,6 +12,7 @@ To view a copy of this license, visit https://creativecommons.org/publicdomain/z
 #include "data/app_services/app_services.h"
 #include "gameplay/camera/camera_service.h"
 #include "render/chart_context.h"
+#include "render/chart_context_services.h"
 #include "render/texture/texture_service.h"
 #include "render/utils/drawing.h"
 #include "windows/rgui_input_data.h"

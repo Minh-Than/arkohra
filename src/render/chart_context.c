@@ -9,12 +9,10 @@
 #include "chart_context_services.h"
 #include "color_services.h"
 #include "data/chart_timing_groups/chart_timing_group.h"
-#include "data/custom_types/dynamic_list.h"
 #include "data/gameplay_events/gameplay_events.h"
 #include "data/gameplay_events/scenecontrol/scenecontrols.h"
 #include "gameplay/arc_formula.h"
 #include "gameplay/camera/camera_service.h"
-#include "render/note_render_lists.h"
 
 ChartContext chart_context_init(int glsl, float scroll_speed)
 {
@@ -315,13 +313,13 @@ void chart_context_update_shader(ChartContext *chart_ctx)
 
 void chart_context_validate_layer(ChartContext *chart_ctx)
 {
-  if (chart_ctx->gameplay_layer.texture.width != GetRenderWidth() || chart_ctx->gameplay_layer.texture.height != GetRenderHeight())
-  {
-    UnloadRenderTexture(chart_ctx->gameplay_layer);
-    chart_ctx->gameplay_layer = LoadRenderTexture(GetRenderWidth(), GetRenderHeight());
-    SetTextureWrap(chart_ctx->gameplay_layer.texture, TEXTURE_WRAP_CLAMP);
-    SetTextureFilter(chart_ctx->gameplay_layer.texture, TEXTURE_FILTER_BILINEAR);
-  }
+  if (chart_ctx->gameplay_layer.texture.width == GetRenderWidth() &&
+      chart_ctx->gameplay_layer.texture.height == GetRenderHeight())
+    return;
+  UnloadRenderTexture(chart_ctx->gameplay_layer);
+  chart_ctx->gameplay_layer = LoadRenderTexture(GetRenderWidth(), GetRenderHeight());
+  SetTextureWrap(chart_ctx->gameplay_layer.texture, TEXTURE_WRAP_CLAMP);
+  SetTextureFilter(chart_ctx->gameplay_layer.texture, TEXTURE_FILTER_BILINEAR);
 }
 
 void chart_context_begin_gameplay_layer(ChartContext *chart_ctx, AppServices *app_services)
