@@ -201,6 +201,7 @@ void notes_service_render(NotesService *notes_service, ChartContext *chart_ctx, 
         process_collision(rayclust, raycast_results, tap, TAP, &notes_service->tap.mesh, tr);
 
         if (hidegroup_actives[tg->value]) continue;
+        if (current_ms - tap->timing >= 120.0) continue;
 
         MeshRenderable *tap_r = &notes_service->tap;
 
@@ -240,6 +241,7 @@ void notes_service_render(NotesService *notes_service, ChartContext *chart_ctx, 
         if (hidegroup_actives[tg->value]) continue;
         if (tg->props.no_shadow) continue;
         if (tg->props.no_input && arctap->timing - current_ms < 0) continue;
+        if (current_ms - arctap->timing >= 120.0) continue;
 
         double curr_fp   = curr_fps[tg->value];
         double z_pos     = floor_position_to_z(arctap->fp - curr_fp, base_bpm, scroll_speed);
@@ -411,6 +413,7 @@ void notes_service_render(NotesService *notes_service, ChartContext *chart_ctx, 
 
         if (hidegroup_actives[tg->value]) continue;
         if (tg->props.no_input && arctap->timing - current_ms < 0) continue;
+        if (current_ms - arctap->timing >= 120.0) continue;
 
         MeshRenderable *arctap_r = &notes_service->arctap;
 
